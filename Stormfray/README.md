@@ -29,7 +29,7 @@ With **Game development with C++** selected, also tick these in the panel on the
 
 ## 2. Get the project
 
-Until this change is merged, `main` still has only the old README. Download the repository from [pull request #1](https://github.com/stylesbr0/Car1/pull/1): open **Files changed**, or use GitHub's **Code** menu on that branch and choose **Download ZIP**. Extract it into a short folder path such as `C:\Dev\Car1`. Avoid OneDrive folders and very long paths. The game itself is the `Stormfray` folder inside that download. The steps below are done inside `Stormfray`, so `Stormfray.uproject` means `Stormfray\Stormfray.uproject`. After the pull request is merged, the same steps apply to a download of `main`.
+Until this change is merged, `main` still has only the old README. Download the branch ZIP from [https://github.com/stylesbr0/Car1/archive/refs/heads/cursor/stormfray-first-playable.zip](https://github.com/stylesbr0/Car1/archive/refs/heads/cursor/stormfray-first-playable.zip), or open the pull request and use **Code**, then **Download ZIP**. Extract it into a short folder path such as `C:\Dev\Car1`. Avoid OneDrive folders and very long paths. The game itself is the `Stormfray` folder inside that download. The steps below are done inside `Stormfray`, so `Stormfray.uproject` means `Stormfray\Stormfray.uproject`. After the pull request is merged, the same steps apply to a download of `main`.
 
 ## 3. Generate the Visual Studio files
 
