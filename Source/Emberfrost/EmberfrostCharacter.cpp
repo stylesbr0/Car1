@@ -93,10 +93,11 @@ void AEmberfrostCharacter::BuildArms()
 	LeftArm->SetupAttachment(Camera);
 	LeftArm->SetRelativeLocation(LeftArmRest);
 
-	// Each arm's origin is the wrist, with the forearm running back towards the viewer.
+	// Each arm's origin is the wrist, with the forearm running back towards the viewer. Sleeves are long
+	// enough that their ends stay behind the camera at full stretch.
 	const FRotator Lengthwise(90.0, 0.0, 0.0);
-	SleeveParts.Add(AddPart(*this, RightArm, TEXT("RightSleeve"), EEmberfrostShape::Cylinder, FVector(-27.0, 0.0, 0.0), Lengthwise, FVector(10.0, 10.0, 36.0)));
-	SleeveParts.Add(AddPart(*this, LeftArm, TEXT("LeftSleeve"), EEmberfrostShape::Cylinder, FVector(-27.0, 0.0, 0.0), Lengthwise, FVector(10.0, 10.0, 36.0)));
+	SleeveParts.Add(AddPart(*this, RightArm, TEXT("RightSleeve"), EEmberfrostShape::Cylinder, FVector(-55.0, 0.0, 0.0), Lengthwise, FVector(10.0, 10.0, 92.0)));
+	SleeveParts.Add(AddPart(*this, LeftArm, TEXT("LeftSleeve"), EEmberfrostShape::Cylinder, FVector(-55.0, 0.0, 0.0), Lengthwise, FVector(10.0, 10.0, 92.0)));
 	BracerParts.Add(AddPart(*this, RightArm, TEXT("RightBracer"), EEmberfrostShape::Cylinder, FVector(-8.0, 0.0, 0.0), Lengthwise, FVector(10.8, 10.8, 9.0)));
 	BracerParts.Add(AddPart(*this, LeftArm, TEXT("LeftBracer"), EEmberfrostShape::Cylinder, FVector(-8.0, 0.0, 0.0), Lengthwise, FVector(10.8, 10.8, 9.0)));
 	SkinParts.Add(AddPart(*this, RightArm, TEXT("RightWrist"), EEmberfrostShape::Cylinder, FVector(-1.0, 0.0, 0.0), Lengthwise, FVector(6.6, 6.6, 8.0)));
@@ -409,11 +410,11 @@ void AEmberfrostCharacter::UpdateArms(float DeltaSeconds)
 
 	const float Striking = ThrustAmount(StrikeTime, StrikeContactSeconds, 0.05f, 0.22f);
 	RightArm->SetRelativeLocation(RightArmRest + Bob + FVector(44.0, -17.0, 13.0) * Striking);
-	RightArm->SetRelativeRotation(FRotator(6.0 - 4.0 * Striking, -8.0 * (1.0 - Striking), -35.0 * Striking));
+	RightArm->SetRelativeRotation(FRotator(6.0 + 6.0 * Striking, -8.0 - 6.0 * Striking, -35.0 * Striking));
 
 	const float Casting = ThrustAmount(CastTime, 0.05f, 0.07f, 0.24f);
 	LeftArm->SetRelativeLocation(LeftArmRest - Bob + FVector(22.0, 7.0, 10.0) * Casting);
-	LeftArm->SetRelativeRotation(FRotator(6.0 - 8.0 * Casting, 8.0 * (1.0 - Casting), 0.0));
+	LeftArm->SetRelativeRotation(FRotator(6.0 + 4.0 * Casting, 8.0 + 6.0 * Casting, 0.0));
 
 	const float Glow = FMath::Clamp(1.0f - CastTime / 0.3f, 0.0f, 1.0f);
 	PalmGlow->SetVisibility(Glow > 0.0f);

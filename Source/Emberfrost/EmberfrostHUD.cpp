@@ -222,8 +222,9 @@ void AEmberfrostHUD::DrawControls()
 
 	const float LineHeight = 25.0f * UnitScale;
 	const float Left = 24.0f * UnitScale;
-	float Y = Canvas->ClipY - 24.0f * UnitScale - LineHeight * UE_ARRAY_COUNT(Lines);
-	DrawRect(PanelColor, Left, Y - 8.0f * UnitScale, 190.0f * UnitScale, LineHeight * UE_ARRAY_COUNT(Lines) + 14.0f * UnitScale);
+	const float LinesHeight = LineHeight * static_cast<float>(UE_ARRAY_COUNT(Lines));
+	float Y = Canvas->ClipY - 24.0f * UnitScale - LinesHeight;
+	DrawRect(PanelColor, Left, Y - 8.0f * UnitScale, 190.0f * UnitScale, LinesHeight + 14.0f * UnitScale);
 	for (const TCHAR* Line : Lines)
 	{
 		DrawLabel(Line, Left + 12.0f * UnitScale, Y, 20.0f, TextColor);
