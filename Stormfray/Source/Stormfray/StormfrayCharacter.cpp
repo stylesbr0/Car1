@@ -530,7 +530,7 @@ void AStormfrayCharacter::StrikeThunder()
 	const FVector StrikePoint = ThunderPlace;
 	const FVector Direction = GetControlRotation().Vector();
 
-	// The bolt falls from the sky onto the spot that was placed.
+	// The main bolt falls from the sky onto the center of the circle.
 	const FVector Sky = StrikePoint + FVector(0.0, 0.0, 1600.0);
 	ALightningArc::Spawn(GetWorld(), Sky, StrikePoint);
 	AEffectBurst::Spawn(GetWorld(), StrikePoint, FVector::UpVector, EEffectBurst::Thunder);
@@ -554,6 +554,11 @@ void AStormfrayCharacter::StrikeThunder()
 	}
 	for (ATrainingDummy* Dummy : Inside)
 	{
+		// One bolt from the sky onto each dummy the strike hits.
+		const FVector HitPoint = Dummy->GetActorLocation() + FVector(0.0, 0.0, 150.0);
+		ALightningArc::Spawn(GetWorld(), HitPoint + FVector(0.0, 0.0, 1600.0), HitPoint);
+		AEffectBurst::Spawn(GetWorld(), HitPoint, FVector::UpVector, EEffectBurst::Thunder);
+
 		const FVector Away = (Dummy->GetActorLocation() - StrikePoint).GetSafeNormal();
 		bKnockedDown = Dummy->ReceiveAttack(EAttack::Thunder, Away.IsNearlyZero() ? Direction : Away) || bKnockedDown;
 		bHitAnyone = true;
