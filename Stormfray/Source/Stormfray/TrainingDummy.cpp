@@ -160,10 +160,34 @@ bool ATrainingDummy::ReceiveAttack(EAttack Attack, const FVector& Direction)
 
 	const ETargetEvent Event = State.ApplyAttack(Attack);
 
-	// Frozen solid: it takes the hit without rocking.
+	// Frozen solid: it takes the hit without rocking. A stunned dummy still jolts.
 	if (!State.IsFrozen())
 	{
-		RecoilVelocity = Attack == EAttack::Strike ? 300.0f : 170.0f;
+		RecoilVelocity = Attack == EAttack::Strike ? 300.0f : Attack == EAttack::Thunder ? 240.0f : 170.0f;
+	}
+
+	OnStateEvent(Event);
+	return Event == ETargetEvent::KnockedDown;
+}
+
+bool ATrainingDummy::ReceiveThunderChain(const FVector& Direction)
+{
+	if (State.IsDown())
+	{
+		return false;
+	}
+
+	const FVector Flat = Direction.GetSafeNormal2D();
+	if (!Flat.IsNearlyZero())
+	{
+		LeanDirection = Flat;
+	}
+
+	HitFlash = 1.0f;
+	const ETargetEvent Event = State.ApplyThunder(true);
+	if (!State.IsFrozen())
+	{
+		RecoilVelocity = 200.0f;
 	}
 
 	OnStateEvent(Event);
@@ -249,7 +273,12 @@ void ATrainingDummy::UpdatePose(float DeltaSeconds)
 	}
 
 	float Sway = 0.0f;
-	if (!State.IsFrozen() && !State.IsDown())
+	if (State.IsStunned())
+	{
+		// A fast shake, so a stun reads differently from the slow idle sway.
+		Sway = 5.5f * FMath::Sin(EffectTime * 42.0f);
+	}
+	else if (!State.IsFrozen() && !State.IsDown())
 	{
 		SwayTime += DeltaSeconds;
 		Sway = 1.6f * FMath::Sin(SwayTime * 1.7f);
@@ -283,6 +312,11 @@ void ATrainingDummy::UpdateColors(float DeltaSeconds)
 	{
 		const float Flicker = 0.5f + 0.5f * FMath::Sin(EffectTime * 19.0f);
 		Straw = FMath::Lerp(StrawColor * 0.35f, BurningColor, Flicker);
+	}
+	else if (State.IsStunned())
+	{
+		const float Flicker = 0.5f + 0.5f * FMath::Sin(EffectTime * 36.0f);
+		Straw = FMath::Lerp(StrawColor, FLinearColor(0.72f, 0.64f, 1.0f), Flicker);
 	}
 
 	StormfrayVisuals::SetColor(StrawMaterial, FMath::Lerp(Straw, FLinearColor::White, HitFlash));
@@ -346,7 +380,8 @@ void ATrainingDummy::UpdateStatusLight()
 {
 	const bool bBurning = State.IsBurning();
 	const bool bFrozen = State.IsFrozen();
-	StatusLight->SetVisibility(bBurning || bFrozen);
+	const bool bStunned = State.IsStunned();
+	StatusLight->SetVisibility(bBurning || bFrozen || bStunned);
 	if (bBurning)
 	{
 		StatusLight->SetLightColor(StormfrayVisuals::FireLight);
@@ -356,5 +391,10 @@ void ATrainingDummy::UpdateStatusLight()
 	{
 		StatusLight->SetLightColor(StormfrayVisuals::IceLight);
 		StatusLight->SetIntensity(18.0f);
+	}
+	else if (bStunned)
+	{
+		StatusLight->SetLightColor(StormfrayVisuals::ThunderLight);
+		StatusLight->SetIntensity(28.0f + 16.0f * FMath::Sin(EffectTime * 48.0f));
 	}
 }

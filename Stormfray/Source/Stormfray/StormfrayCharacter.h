@@ -90,6 +90,9 @@ private:
 	TObjectPtr<UInputAction> IceAction;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> ThunderAction;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> ResetAction;
 
 	StormfrayRules::FAttackTimers AttackTimers;
@@ -114,11 +117,13 @@ private:
 	void OnStrikeHeld();
 	void OnFireHeld();
 	void OnIceHeld();
+	void OnThunderHeld();
 	void OnReset();
 
 	void StartStrike();
 	void LandStrike();
 	void CastSpell(StormfrayRules::EAttack Spell);
+	void CastThunder();
 
 	void UpdateArms(float DeltaSeconds);
 };

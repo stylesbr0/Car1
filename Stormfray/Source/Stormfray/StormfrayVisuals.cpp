@@ -17,8 +17,10 @@ namespace StormfrayVisuals
 	const FLinearColor FireGlow(9.0f, 2.2f, 0.25f);
 	const FLinearColor FlameGlow(8.0f, 4.5f, 0.6f);
 	const FLinearColor IceGlow(0.9f, 4.5f, 9.0f);
+	const FLinearColor ThunderGlow(6.5f, 5.2f, 12.0f);
 	const FLinearColor FireLight(1.0f, 0.42f, 0.12f);
 	const FLinearColor IceLight(0.35f, 0.75f, 1.0f);
+	const FLinearColor ThunderLight(0.72f, 0.62f, 1.0f);
 
 	static const FName ColorParameter(TEXT("Color"));
 

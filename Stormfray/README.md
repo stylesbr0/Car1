@@ -4,7 +4,7 @@ A first-person melee and magic game for Unreal Engine 5.9. This first playable v
 
 Everything is built from C++ using shapes and materials that ship with the engine, so there are no assets to import and nothing to set up in the editor.
 
-> **Status:** the first playable version has been compiled and played in Unreal 5.9. The newer on-screen controls have not been checked in Unreal yet. If a build fails, see [If the build fails](#if-the-build-fails).
+> **Status:** the first playable version has been compiled and played in Unreal 5.9. The newer on-screen controls and the thunder ability have not been compiled or checked in Unreal yet. If a build fails, see [If the build fails](#if-the-build-fails).
 
 ## 1. Install what you need
 
@@ -63,6 +63,7 @@ Press **Esc** to stop.
 | Strike | Left click |
 | Fire bolt | Right click or 1 |
 | Ice bolt | Q, 2 or middle click |
+| Thunder | E |
 | Reset all targets | R |
 | Stop playing | Esc |
 
@@ -71,6 +72,7 @@ Hold an attack to repeat it.
 - **Strike** does the most damage, but only at arm's length.
 - **Fire** is fast and keeps burning the target for 4 seconds.
 - **Ice** is slower and freezes the target for 4 seconds.
+- **Thunder** is an instant strike on the aimed target. It jumps to one or two nearby dummies and stuns them for less than a second. Its cooldown sits between fire and ice.
 - Fire thaws a frozen target, and ice puts out a burning one.
 - Targets get back up 6 seconds after they fall.
 

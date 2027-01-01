@@ -37,6 +37,8 @@ namespace StormfrayVisuals
 	extern const FLinearColor FireGlow;
 	extern const FLinearColor FlameGlow;
 	extern const FLinearColor IceGlow;
+	extern const FLinearColor ThunderGlow;
 	extern const FLinearColor FireLight;
 	extern const FLinearColor IceLight;
+	extern const FLinearColor ThunderLight;
 }

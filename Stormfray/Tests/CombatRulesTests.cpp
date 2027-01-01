@@ -119,7 +119,7 @@ static int CountStarts(EAttack Attack, float Seconds, FHeldAt HeldAt)
 
 static void InputFeel()
 {
-	for (const EAttack Attack : {EAttack::Strike, EAttack::Fire, EAttack::Ice})
+	for (const EAttack Attack : {EAttack::Strike, EAttack::Fire, EAttack::Ice, EAttack::Thunder})
 	{
 		const float Cooldown = FAttackTimers::Cooldown(Attack);
 		EXPECT(InputBufferSeconds < Cooldown);
@@ -135,6 +135,66 @@ static void InputFeel()
 		// Holding repeats.
 		EXPECT(CountStarts(Attack, Cooldown * 3.5f, [](float) { return true; }) == 4);
 	}
+}
+
+static void ThunderStunsAndChainsForLess()
+{
+	FTargetState Aimed;
+	Aimed.ApplyAttack(EAttack::Thunder);
+	EXPECT(Aimed.IsStunned());
+	EXPECT(!Aimed.IsBurning() && !Aimed.IsFrozen());
+	EXPECT(Near(Aimed.Health, MaxHealth - ThunderDamage));
+
+	FTargetState Chained;
+	Chained.ApplyThunder(true);
+	EXPECT(Chained.IsStunned());
+	EXPECT(Near(Chained.Health, MaxHealth - ThunderChainDamage));
+	EXPECT(ThunderChainDamage < ThunderDamage);
+}
+
+static void ThunderLeavesFireAndIce()
+{
+	FTargetState Burning;
+	Burning.ApplyAttack(EAttack::Fire);
+	Burning.ApplyAttack(EAttack::Thunder);
+	EXPECT(Burning.IsBurning() && Burning.IsStunned());
+
+	FTargetState Frozen;
+	Frozen.ApplyAttack(EAttack::Ice);
+	Frozen.ApplyAttack(EAttack::Thunder);
+	EXPECT(Frozen.IsFrozen() && Frozen.IsStunned());
+}
+
+static void StunWearsOff()
+{
+	FTargetState Target;
+	Target.ApplyAttack(EAttack::Thunder);
+	Target.Advance(StunSeconds - 0.05f);
+	EXPECT(Target.IsStunned());
+	Target.Advance(0.1f);
+	EXPECT(!Target.IsStunned());
+	EXPECT(Near(Target.Health, MaxHealth - ThunderDamage));
+}
+
+static void ThunderCooldownSitsBetweenFireAndIce()
+{
+	EXPECT(FAttackTimers::Cooldown(EAttack::Fire) < FAttackTimers::Cooldown(EAttack::Thunder));
+	EXPECT(FAttackTimers::Cooldown(EAttack::Thunder) < FAttackTimers::Cooldown(EAttack::Ice));
+	EXPECT(ThunderMaxChains == 2);
+	EXPECT(ThunderChainRange > 0.0f);
+}
+
+static void ThunderDoesNotShareTheCastingHand()
+{
+	FAttackTimers Timers;
+	Timers.NotifyHeld(EAttack::Fire);
+	Timers.NotifyHeld(EAttack::Thunder);
+	Timers.Advance(0.01f);
+	EXPECT(Timers.TryStart(EAttack::Fire));
+	EXPECT(Timers.TryStart(EAttack::Thunder));
+	EXPECT(!Timers.IsReady(EAttack::Thunder));
+	// Fire still holds the casting hand, so ice waits even though thunder already went off.
+	EXPECT(!Timers.IsReady(EAttack::Ice));
 }
 
 static void SpellsShareAHand()
@@ -165,6 +225,11 @@ int main()
 	FreezeWearsOff();
 	DownTargetGetsUpHealed();
 	InputFeel();
+	ThunderStunsAndChainsForLess();
+	ThunderLeavesFireAndIce();
+	StunWearsOff();
+	ThunderCooldownSitsBetweenFireAndIce();
+	ThunderDoesNotShareTheCastingHand();
 	SpellsShareAHand();
 
 	std::printf(Failures == 0 ? "All combat rule checks passed.\n" : "%d check(s) failed.\n", Failures);

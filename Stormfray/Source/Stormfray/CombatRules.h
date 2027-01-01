@@ -8,26 +8,35 @@ namespace StormfrayRules
 	{
 		Strike,
 		Fire,
-		Ice
+		Ice,
+		Thunder
 	};
 
-	constexpr int NumAttacks = 3;
+	constexpr int NumAttacks = 4;
 
 	constexpr float MaxHealth = 100.0f;
 
 	constexpr float StrikeDamage = 34.0f;
 	constexpr float FireDamage = 16.0f;
 	constexpr float IceDamage = 10.0f;
+	constexpr float ThunderDamage = 22.0f;
+	constexpr float ThunderChainDamage = 12.0f;
 
 	constexpr float BurnSeconds = 4.0f;
 	constexpr float BurnDamagePerSecond = 9.0f;
 	constexpr float FreezeSeconds = 4.0f;
+	constexpr float StunSeconds = 0.7f;
+
+	// Chain reaches the nearest neighbours in the arena, and never more than two of them.
+	constexpr float ThunderChainRange = 800.0f;
+	constexpr int ThunderMaxChains = 2;
 
 	constexpr float DownSeconds = 6.0f;
 
 	constexpr float StrikeCooldownSeconds = 0.42f;
 	constexpr float FireCooldownSeconds = 0.55f;
 	constexpr float IceCooldownSeconds = 1.4f;
+	constexpr float ThunderCooldownSeconds = 0.95f;
 
 	// Both spells leave the same hand, so each briefly blocks the other.
 	constexpr float CastHandSeconds = 0.25f;
@@ -50,11 +59,13 @@ namespace StormfrayRules
 		float Health = MaxHealth;
 		float BurnRemaining = 0.0f;
 		float FreezeRemaining = 0.0f;
+		float StunRemaining = 0.0f;
 		float DownRemaining = 0.0f;
 
 		bool IsDown() const { return DownRemaining > 0.0f; }
 		bool IsBurning() const { return BurnRemaining > 0.0f; }
 		bool IsFrozen() const { return FreezeRemaining > 0.0f; }
+		bool IsStunned() const { return StunRemaining > 0.0f && !IsDown(); }
 
 		void Reset() { *this = FTargetState(); }
 
@@ -79,9 +90,25 @@ namespace StormfrayRules
 				BurnRemaining = 0.0f;
 				FreezeRemaining = FreezeSeconds;
 				return Damage(IceDamage);
+
+			case EAttack::Thunder:
+				return ApplyThunder(false);
 			}
 
 			return ETargetEvent::None;
+		}
+
+		// The aimed dummy takes the full hit. A chained dummy takes less. Both are stunned briefly.
+		// Thunder leaves burning and frozen in place.
+		ETargetEvent ApplyThunder(bool bChain)
+		{
+			if (IsDown())
+			{
+				return ETargetEvent::None;
+			}
+
+			StunRemaining = StunSeconds;
+			return Damage(bChain ? ThunderChainDamage : ThunderDamage);
 		}
 
 		ETargetEvent Advance(float Seconds)
@@ -98,6 +125,7 @@ namespace StormfrayRules
 			}
 
 			FreezeRemaining = CountDown(FreezeRemaining, Seconds);
+			StunRemaining = CountDown(StunRemaining, Seconds);
 
 			if (IsBurning())
 			{
@@ -126,20 +154,30 @@ namespace StormfrayRules
 			Health = 0.0f;
 			BurnRemaining = 0.0f;
 			FreezeRemaining = 0.0f;
+			StunRemaining = 0.0f;
 			DownRemaining = DownSeconds;
 			return ETargetEvent::KnockedDown;
 		}
 	};
 
-	// Cooldowns plus press buffering for the player's three attacks.
+	// Cooldowns plus press buffering for the player's four attacks.
 	// Each frame: NotifyHeld for every attack whose key is down, then Advance, then TryStart.
 	struct FAttackTimers
 	{
 		static constexpr float Cooldown(EAttack Attack)
 		{
-			return Attack == EAttack::Strike ? StrikeCooldownSeconds
-				: Attack == EAttack::Fire ? FireCooldownSeconds
-				: IceCooldownSeconds;
+			switch (Attack)
+			{
+			case EAttack::Strike:
+				return StrikeCooldownSeconds;
+			case EAttack::Fire:
+				return FireCooldownSeconds;
+			case EAttack::Thunder:
+				return ThunderCooldownSeconds;
+			case EAttack::Ice:
+			default:
+				return IceCooldownSeconds;
+			}
 		}
 
 		void NotifyHeld(EAttack Attack) { Slot(Attack).bHeldThisFrame = true; }
@@ -174,7 +212,8 @@ namespace StormfrayRules
 			Started.BufferRemaining = 0.0f;
 			Started.bWanted = false;
 
-			if (Attack != EAttack::Strike)
+			// Thunder does not use the casting hand, so it does not delay fire or ice.
+			if (Attack == EAttack::Fire || Attack == EAttack::Ice)
 			{
 				FSlot& OtherSpell = Slot(Attack == EAttack::Fire ? EAttack::Ice : EAttack::Fire);
 				if (OtherSpell.CooldownRemaining < CastHandSeconds)

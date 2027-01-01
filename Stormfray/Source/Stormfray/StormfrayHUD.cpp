@@ -18,6 +18,7 @@ namespace
 	const FLinearColor StrikeColor(0.98f, 0.84f, 0.52f);
 	const FLinearColor FireColor(1.0f, 0.42f, 0.12f);
 	const FLinearColor IceColor(0.42f, 0.82f, 1.0f);
+	const FLinearColor ThunderColor(0.78f, 0.7f, 1.0f);
 	const FLinearColor HealthColor(0.78f, 0.88f, 0.55f);
 	const FLinearColor KnockdownColor(1.0f, 0.28f, 0.16f);
 	const FLinearColor KeyRim(0.96f, 0.94f, 0.88f, 0.92f);
@@ -165,6 +166,12 @@ void AStormfrayHUD::DrawDummyStatus(const ATrainingDummy& Dummy)
 		DrawLabel(TEXT("FROZEN"), X, LabelY, 22.0f, IceColor, 0.5f);
 		DrawMeter(Left, Y + Height * 2.1f, Width, Height * 0.55f, State.FreezeRemaining / FreezeSeconds, IceColor);
 	}
+	else if (State.IsStunned())
+	{
+		BarColor = ThunderColor;
+		DrawLabel(TEXT("STUNNED"), X, LabelY, 22.0f, ThunderColor, 0.5f);
+		DrawMeter(Left, Y + Height * 2.1f, Width, Height * 0.55f, State.StunRemaining / StunSeconds, ThunderColor);
+	}
 	DrawMeter(Left, Y, Width, Height, State.Health / MaxHealth, BarColor);
 }
 
@@ -239,12 +246,13 @@ void AStormfrayHUD::DrawAttacks(const AStormfrayCharacter& Hero)
 	const FAttackRow Rows[] = {
 		{EAttack::Strike, TEXT("Strike"), {TEXT("LMB"), nullptr, nullptr}, 1, StrikeColor},
 		{EAttack::Fire, TEXT("Fire"), {TEXT("RMB"), TEXT("1"), nullptr}, 2, FireColor},
-		{EAttack::Ice, TEXT("Ice"), {TEXT("Q"), TEXT("2"), TEXT("MMB")}, 3, IceColor}};
+		{EAttack::Ice, TEXT("Ice"), {TEXT("Q"), TEXT("2"), TEXT("MMB")}, 3, IceColor},
+		{EAttack::Thunder, TEXT("Thunder"), {TEXT("E"), nullptr, nullptr}, 1, ThunderColor}};
 
 	const float KeyHeight = 30.0f;
-	const float RowHeight = 58.0f * UnitScale;
+	const float RowHeight = 52.0f * UnitScale;
 	const float Right = Canvas->ClipX - 36.0f * UnitScale;
-	float Y = Canvas->ClipY - 32.0f * UnitScale - RowHeight * 3.0f;
+	float Y = Canvas->ClipY - 28.0f * UnitScale - RowHeight * static_cast<float>(UE_ARRAY_COUNT(Rows));
 
 	for (const FAttackRow& Row : Rows)
 	{

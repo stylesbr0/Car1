@@ -12,6 +12,7 @@ enum class EEffectBurst : uint8
 	Strike,
 	Fire,
 	Ice,
+	Thunder,
 	Knockdown
 };
 

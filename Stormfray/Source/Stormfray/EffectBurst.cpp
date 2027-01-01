@@ -87,6 +87,18 @@ void AEffectBurst::Start(const FVector& Direction, EEffectBurst Kind)
 		Lifetime = 0.6f;
 		break;
 
+	case EEffectBurst::Thunder:
+		First = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::ThunderGlow);
+		Second = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::ThunderGlow * 0.45f);
+		Flash->SetLightColor(StormfrayVisuals::ThunderLight);
+		FlashCandelas = 160.0f;
+		Speed = 520.0;
+		Spread = 1.1;
+		BaseSize = 7.0;
+		Lifetime = 0.28f;
+		Gravity = 200.0f;
+		break;
+
 	case EEffectBurst::Knockdown:
 		First = StormfrayVisuals::MakeSurface(this, FLinearColor(0.62f, 0.45f, 0.2f));
 		Second = StormfrayVisuals::MakeSurface(this, FLinearColor(0.35f, 0.24f, 0.1f));

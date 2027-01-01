@@ -24,6 +24,8 @@
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Kismet/GameplayStatics.h"
+#include "LightningArc.h"
 #include "MagicBolt.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "TrainingDummy.h"
@@ -189,6 +191,7 @@ void AStormfrayCharacter::BuildInput()
 	StrikeAction = MakeAction(TEXT("StrikeAction"), EInputActionValueType::Boolean);
 	FireAction = MakeAction(TEXT("FireAction"), EInputActionValueType::Boolean);
 	IceAction = MakeAction(TEXT("IceAction"), EInputActionValueType::Boolean);
+	ThunderAction = MakeAction(TEXT("ThunderAction"), EInputActionValueType::Boolean);
 	ResetAction = MakeAction(TEXT("ResetAction"), EInputActionValueType::Boolean);
 
 	Controls = NewObject<UInputMappingContext>(this, TEXT("Controls"));
@@ -219,6 +222,7 @@ void AStormfrayCharacter::BuildInput()
 	Controls->MapKey(IceAction, EKeys::Q);
 	Controls->MapKey(IceAction, EKeys::Two);
 	Controls->MapKey(IceAction, EKeys::MiddleMouseButton);
+	Controls->MapKey(ThunderAction, EKeys::E);
 	Controls->MapKey(ResetAction, EKeys::R);
 }
 
@@ -260,6 +264,7 @@ void AStormfrayCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	Input->BindAction(StrikeAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnStrikeHeld);
 	Input->BindAction(FireAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnFireHeld);
 	Input->BindAction(IceAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnIceHeld);
+	Input->BindAction(ThunderAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnThunderHeld);
 	Input->BindAction(ResetAction, ETriggerEvent::Started, this, &AStormfrayCharacter::OnReset);
 }
 
@@ -302,6 +307,11 @@ void AStormfrayCharacter::OnIceHeld()
 	AttackTimers.NotifyHeld(EAttack::Ice);
 }
 
+void AStormfrayCharacter::OnThunderHeld()
+{
+	AttackTimers.NotifyHeld(EAttack::Thunder);
+}
+
 void AStormfrayCharacter::OnReset()
 {
 	if (AStormfrayGameMode* GameMode = GetWorld()->GetAuthGameMode<AStormfrayGameMode>())
@@ -329,6 +339,10 @@ void AStormfrayCharacter::Tick(float DeltaSeconds)
 		{
 			CastSpell(Spell);
 		}
+	}
+	if (AttackTimers.TryStart(EAttack::Thunder))
+	{
+		CastThunder();
 	}
 
 	if (bStrikePending && StrikeTime >= StrikeContactSeconds)
@@ -391,6 +405,71 @@ void AStormfrayCharacter::CastSpell(EAttack Spell)
 	const FVector Eye = Camera->GetComponentLocation();
 	const FVector Hand = Eye + View.RotateVector(FVector(62.0, -15.0, -9.0));
 	AMagicBolt::Throw(*this, Spell, Eye, Hand, View.Vector());
+}
+
+void AStormfrayCharacter::CastThunder()
+{
+	ViewKick = FMath::Max(ViewKick, 2.2f);
+
+	const FVector Eye = Camera->GetComponentLocation();
+	const FVector Direction = GetControlRotation().Vector();
+	const FVector Hand = Eye + GetControlRotation().RotateVector(FVector(62.0, -15.0, -9.0));
+	constexpr double ThunderRange = 6000.0;
+
+	FHitResult Hit;
+	const FCollisionQueryParams Query(FName(TEXT("Thunder")), false, this);
+	ATrainingDummy* Aimed = nullptr;
+	FVector StrikePoint = Eye + Direction * ThunderRange;
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * ThunderRange, ECC_Visibility, Query))
+	{
+		StrikePoint = FVector(Hit.ImpactPoint);
+		Aimed = Cast<ATrainingDummy>(Hit.GetActor());
+	}
+
+	ALightningArc::Spawn(GetWorld(), Hand, StrikePoint);
+	AEffectBurst::Spawn(GetWorld(), StrikePoint, -Direction, EEffectBurst::Thunder);
+
+	if (!Aimed || Aimed->GetState().IsDown())
+	{
+		return;
+	}
+
+	bool bKnockedDown = Aimed->ReceiveAttack(EAttack::Thunder, Direction);
+
+	// Chain to the nearest standing dummies around the one that was hit.
+	TArray<AActor*> Found;
+	UGameplayStatics::GetAllActorsOfClass(this, ATrainingDummy::StaticClass(), Found);
+	TArray<ATrainingDummy*> Nearby;
+	for (AActor* Actor : Found)
+	{
+		ATrainingDummy* Other = Cast<ATrainingDummy>(Actor);
+		if (!Other || Other == Aimed || Other->GetState().IsDown())
+		{
+			continue;
+		}
+		if (FVector::Dist(Other->GetActorLocation(), Aimed->GetActorLocation()) <= ThunderChainRange)
+		{
+			Nearby.Add(Other);
+		}
+	}
+	Nearby.Sort([Aimed](const ATrainingDummy& A, const ATrainingDummy& B)
+	{
+		return FVector::DistSquared(A.GetActorLocation(), Aimed->GetActorLocation())
+			< FVector::DistSquared(B.GetActorLocation(), Aimed->GetActorLocation());
+	});
+
+	const int32 Chains = FMath::Min(Nearby.Num(), ThunderMaxChains);
+	for (int32 Index = 0; Index < Chains; ++Index)
+	{
+		ATrainingDummy* Other = Nearby[Index];
+		const FVector From = Aimed->GetActorLocation() + FVector(0.0, 0.0, 120.0);
+		const FVector To = Other->GetActorLocation() + FVector(0.0, 0.0, 120.0);
+		ALightningArc::Spawn(GetWorld(), From, To);
+		AEffectBurst::Spawn(GetWorld(), To, (To - From).GetSafeNormal(), EEffectBurst::Thunder);
+		bKnockedDown = Other->ReceiveThunderChain(To - From) || bKnockedDown;
+	}
+
+	NotifyHitLanded(bKnockedDown);
 }
 
 void AStormfrayCharacter::NotifyHitLanded(bool bKnockedDown)
