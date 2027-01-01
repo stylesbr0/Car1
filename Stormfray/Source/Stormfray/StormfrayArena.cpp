@@ -1,5 +1,6 @@
 #include "StormfrayArena.h"
 
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -13,7 +14,9 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Math/RandomStream.h"
+#include "Modules/ModuleManager.h"
 #include "ProceduralMeshComponent.h"
+#include "Stormfray.h"
 #include "StormfrayVisuals.h"
 
 namespace
@@ -226,10 +229,108 @@ void AStormfrayArena::BuildForest()
 	RockMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(0.22f, 0.23f, 0.20f)));
 
 	Terrain->SetMaterial(0, GroundMaterials[0]);
+	FindFabMeshes();
 	BuildRockMesh();
 	BuildTrees();
 	BuildRocks();
 	BuildFoliage();
+}
+
+void AStormfrayArena::FindFabMeshes()
+{
+	FabTreeMeshes.Reset();
+	FabRockMeshes.Reset();
+
+	FAssetRegistryModule& AssetRegistryModule = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry"));
+	IAssetRegistry& AssetRegistry = AssetRegistryModule.Get();
+
+	TArray<FName> ScanPaths;
+	ScanPaths.Add(FName(TEXT("/Game/EuropeanBeech")));
+	ScanPaths.Add(FName(TEXT("/Game/Megaplant_Library")));
+
+	TArray<FString> GameFolders;
+	AssetRegistry.GetSubPaths(TEXT("/Game"), GameFolders, false);
+	for (const FString& Folder : GameFolders)
+	{
+		if (Folder.Contains(TEXT("Nordic_Forest_Rock")) || Folder.Contains(TEXT("NordicForestRock")))
+		{
+			ScanPaths.Add(FName(Folder));
+		}
+	}
+
+	FARFilter Filter;
+	Filter.PackagePaths = ScanPaths;
+	Filter.ClassPaths.Add(UStaticMesh::StaticClass()->GetClassPathName());
+	Filter.bRecursivePaths = true;
+	Filter.bRecursiveClasses = true;
+
+	TArray<FAssetData> Assets;
+	AssetRegistry.GetAssets(Filter, Assets);
+
+	for (const FAssetData& Asset : Assets)
+	{
+		const FString Path = Asset.GetObjectPathString();
+		if (Path.Contains(TEXT("Billboard")) || Path.Contains(TEXT("Impostor")) || Path.Contains(TEXT("/Maps/")))
+		{
+			continue;
+		}
+
+		UStaticMesh* Mesh = Cast<UStaticMesh>(Asset.GetAsset());
+		if (!Mesh)
+		{
+			continue;
+		}
+
+		const FBoxSphereBounds Bounds = Mesh->GetBounds();
+		const double Height = Bounds.BoxExtent.Z * 2.0;
+		const bool bRock = Path.Contains(TEXT("Nordic_Forest_Rock")) || Path.Contains(TEXT("NordicForestRock"));
+		if (bRock)
+		{
+			if (Height < 12.0)
+			{
+				continue;
+			}
+			FabRockMeshes.Add(Mesh);
+			UE_LOG(LogStormfray, Log, TEXT("Fab rock mesh: %s"), *Path);
+			continue;
+		}
+
+		const bool bTreeFolder = Path.Contains(TEXT("/EuropeanBeech/")) || Path.Contains(TEXT("/Megaplant_Library/"));
+		if (!bTreeFolder || Path.Contains(TEXT("/MSPresets/")) || Height < 140.0)
+		{
+			continue;
+		}
+
+		FabTreeMeshes.Add(Mesh);
+		UE_LOG(LogStormfray, Log, TEXT("Fab tree mesh: %s"), *Path);
+	}
+
+	UE_LOG(LogStormfray, Log, TEXT("Fab scan found %d tree meshes and %d rock meshes."), FabTreeMeshes.Num(), FabRockMeshes.Num());
+	if (FabTreeMeshes.Num() == 0)
+	{
+		UE_LOG(LogStormfray, Log, TEXT("No Fab tree meshes found; using the generated trees."));
+	}
+	if (FabRockMeshes.Num() == 0)
+	{
+		UE_LOG(LogStormfray, Log, TEXT("No Fab rock meshes found; using the generated rocks."));
+	}
+}
+
+UStaticMeshComponent* AStormfrayArena::AddImportedMesh(UStaticMesh* Mesh, const FVector& Ground, const FRotator& Rotation, double Scale)
+{
+	const FBoxSphereBounds Bounds = Mesh->GetBounds();
+	const double Bottom = (Bounds.Origin.Z - Bounds.BoxExtent.Z) * Scale;
+
+	UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(this);
+	Piece->SetupAttachment(GetRootComponent());
+	Piece->SetStaticMesh(Mesh);
+	Piece->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	Piece->SetRelativeLocation(Ground - FVector(0.0, 0.0, Bottom));
+	Piece->SetRelativeRotation(Rotation);
+	Piece->SetRelativeScale3D(FVector(Scale));
+	Piece->RegisterComponent();
+	Scenery.Add(Piece);
+	return Piece;
 }
 
 void AStormfrayArena::BuildTerrain()
@@ -352,12 +453,21 @@ void AStormfrayArena::BuildTrees()
 		{
 			continue;
 		}
-		if (IsClearing(X, Y, 40.0))
+		if (IsClearing(X, Y, FabTreeMeshes.Num() > 0 ? 140.0 : 40.0))
 		{
 			continue;
 		}
 
 		const double Ground = GroundHeight(X, Y);
+		if (FabTreeMeshes.Num() > 0)
+		{
+			UStaticMesh* Mesh = FabTreeMeshes[Random.RandRange(0, FabTreeMeshes.Num() - 1)];
+			const double Scale = 0.88 + Random.GetFraction() * 0.28;
+			AddImportedMesh(Mesh, FVector(X, Y, Ground), FRotator(0.0, Random.GetFraction() * 360.0, 0.0), Scale);
+			++Placed;
+			continue;
+		}
+
 		const bool bPine = Random.GetFraction() > 0.45f;
 		const double Height = bPine ? 520.0 + Random.GetFraction() * 260.0 : 380.0 + Random.GetFraction() * 220.0;
 		const double Trunk = 22.0 + Random.GetFraction() * 14.0;
@@ -406,6 +516,18 @@ void AStormfrayArena::BuildRocks()
 		}
 
 		const double Size = 55.0 + Random.GetFraction() * 90.0;
+		if (FabRockMeshes.Num() > 0)
+		{
+			UStaticMesh* Mesh = FabRockMeshes[Random.RandRange(0, FabRockMeshes.Num() - 1)];
+			const FBoxSphereBounds Bounds = Mesh->GetBounds();
+			const double MeshSize = FMath::Max(Bounds.BoxExtent.X, Bounds.BoxExtent.Y) * 2.0;
+			const double Scale = MeshSize > 1.0 ? (Size * 2.0) / MeshSize : 1.0;
+			AddImportedMesh(Mesh, FVector(X, Y, GroundHeight(X, Y)),
+				FRotator(Random.GetFraction() * 12.0, Random.GetFraction() * 360.0, Random.GetFraction() * 8.0), Scale);
+			++Placed;
+			continue;
+		}
+
 		UProceduralMeshComponent* Rock = NewObject<UProceduralMeshComponent>(this);
 		Rock->SetupAttachment(GetRootComponent());
 		Rock->SetMobility(EComponentMobility::Movable);

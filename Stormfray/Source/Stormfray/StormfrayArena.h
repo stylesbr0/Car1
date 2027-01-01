@@ -17,7 +17,8 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class UVolumetricCloudComponent;
 
-// A forest clearing with rolling ground, trees, rocks and foliage. Built in code from engine shapes.
+// A forest clearing with rolling ground, trees, rocks and foliage.
+// Fab tree and rock meshes are used when those packs are in Content; otherwise the generated shapes stay.
 UCLASS(NotBlueprintable)
 class AStormfrayArena : public AActor
 {
@@ -86,6 +87,12 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> RockMaterials;
 
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMesh>> FabTreeMeshes;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMesh>> FabRockMeshes;
+
 	bool bBuilt = false;
 
 	UBoxComponent* AddBlocker(const FString& Name, const FVector& Center, const FVector& HalfSize);
@@ -98,10 +105,12 @@ private:
 	void BuildRockMesh();
 	void FillRockMesh(TArray<FVector>& Vertices, TArray<int32>& Triangles, TArray<FVector>& Normals,
 		TArray<FVector2D>& UVs, TArray<FColor>& Colors, TArray<FProcMeshTangent>& Tangents) const;
+	void FindFabMeshes();
 	void BuildTrees();
 	void BuildRocks();
 	void BuildFoliage();
 	void BuildBounds();
+	UStaticMeshComponent* AddImportedMesh(UStaticMesh* Mesh, const FVector& Ground, const FRotator& Rotation, double Scale);
 
 	bool IsClearing(double X, double Y, double Extra) const;
 };

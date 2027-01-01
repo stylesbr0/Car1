@@ -13,7 +13,8 @@ public class Stormfray : ModuleRules
 			"Engine",
 			"InputCore",
 			"EnhancedInput",
-			"ProceduralMeshComponent"
+			"ProceduralMeshComponent",
+			"AssetRegistry"
 		});
 	}
 }
