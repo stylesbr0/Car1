@@ -5,7 +5,7 @@
 	"Description": "First-person melee and fire/ice casting in a stone training arena.",
 	"Modules": [
 		{
-			"Name": "Emberfrost",
+			"Name": "Stormfray",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
 		}

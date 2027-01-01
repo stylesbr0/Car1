@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "CombatRules.h"
 #include "GameFramework/Character.h"
-#include "EmberfrostCharacter.generated.h"
+#include "StormfrayCharacter.generated.h"
 
 class UCameraComponent;
 class UInputAction;
@@ -16,12 +16,12 @@ struct FInputActionValue;
 
 // The hero, seen in first person: the right fist strikes, the left hand casts.
 UCLASS(NotBlueprintable)
-class AEmberfrostCharacter : public ACharacter
+class AStormfrayCharacter : public ACharacter
 {
 	GENERATED_BODY()
 
 public:
-	AEmberfrostCharacter();
+	AStormfrayCharacter();
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void NotifyControllerChanged() override;
@@ -30,7 +30,7 @@ public:
 	// Called by strikes and bolts when they reach a dummy.
 	void NotifyHitLanded(bool bKnockedDown);
 
-	const EmberfrostRules::FAttackTimers& GetAttackTimers() const { return AttackTimers; }
+	const StormfrayRules::FAttackTimers& GetAttackTimers() const { return AttackTimers; }
 
 	// 1 at the moment of a hit, fading to 0.
 	float GetHitMarker() const { return HitMarker; }
@@ -92,8 +92,8 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> ResetAction;
 
-	EmberfrostRules::FAttackTimers AttackTimers;
-	EmberfrostRules::EAttack LastSpell = EmberfrostRules::EAttack::Fire;
+	StormfrayRules::FAttackTimers AttackTimers;
+	StormfrayRules::EAttack LastSpell = StormfrayRules::EAttack::Fire;
 
 	// Seconds since each arm last attacked; large when idle.
 	float StrikeTime = 100.0f;
@@ -118,7 +118,7 @@ private:
 
 	void StartStrike();
 	void LandStrike();
-	void CastSpell(EmberfrostRules::EAttack Spell);
+	void CastSpell(StormfrayRules::EAttack Spell);
 
 	void UpdateArms(float DeltaSeconds);
 };

@@ -1,19 +1,19 @@
-#include "EmberfrostGameMode.h"
+#include "StormfrayGameMode.h"
 
-#include "EmberfrostArena.h"
-#include "EmberfrostCharacter.h"
-#include "EmberfrostHUD.h"
+#include "StormfrayArena.h"
+#include "StormfrayCharacter.h"
+#include "StormfrayHUD.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
 #include "TrainingDummy.h"
 
-AEmberfrostGameMode::AEmberfrostGameMode()
+AStormfrayGameMode::AStormfrayGameMode()
 {
-	DefaultPawnClass = AEmberfrostCharacter::StaticClass();
-	HUDClass = AEmberfrostHUD::StaticClass();
+	DefaultPawnClass = AStormfrayCharacter::StaticClass();
+	HUDClass = AStormfrayHUD::StaticClass();
 }
 
-void AEmberfrostGameMode::StartPlay()
+void AStormfrayGameMode::StartPlay()
 {
 	// The player's pawn already exists here, but nothing has begun play or moved yet, so the floor is in
 	// place before gravity applies.
@@ -21,11 +21,11 @@ void AEmberfrostGameMode::StartPlay()
 	FActorSpawnParameters Parameters;
 	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	World->SpawnActor<AEmberfrostArena>(AEmberfrostArena::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Parameters);
+	World->SpawnActor<AStormfrayArena>(AStormfrayArena::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Parameters);
 
-	for (const FVector& Spot : AEmberfrostArena::GetDummySpots())
+	for (const FVector& Spot : AStormfrayArena::GetDummySpots())
 	{
-		const double FacingYaw = (AEmberfrostArena::GetPlayerStart() - Spot).Rotation().Yaw;
+		const double FacingYaw = (AStormfrayArena::GetPlayerStart() - Spot).Rotation().Yaw;
 		if (ATrainingDummy* Dummy = World->SpawnActor<ATrainingDummy>(ATrainingDummy::StaticClass(), Spot, FRotator(0.0, FacingYaw, 0.0), Parameters))
 		{
 			Dummies.Add(Dummy);
@@ -35,18 +35,18 @@ void AEmberfrostGameMode::StartPlay()
 	Super::StartPlay();
 }
 
-AActor* AEmberfrostGameMode::ChoosePlayerStart_Implementation(AController* Player)
+AActor* AStormfrayGameMode::ChoosePlayerStart_Implementation(AController* Player)
 {
 	if (!ArenaStart)
 	{
 		FActorSpawnParameters Parameters;
 		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		ArenaStart = GetWorld()->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), AEmberfrostArena::GetPlayerStart(), FRotator::ZeroRotator, Parameters);
+		ArenaStart = GetWorld()->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), AStormfrayArena::GetPlayerStart(), FRotator::ZeroRotator, Parameters);
 	}
 	return ArenaStart;
 }
 
-void AEmberfrostGameMode::ResetDummies()
+void AStormfrayGameMode::ResetDummies()
 {
 	for (ATrainingDummy* Dummy : Dummies)
 	{
@@ -57,7 +57,7 @@ void AEmberfrostGameMode::ResetDummies()
 	}
 }
 
-int32 AEmberfrostGameMode::CountStanding() const
+int32 AStormfrayGameMode::CountStanding() const
 {
 	int32 Standing = 0;
 	for (const ATrainingDummy* Dummy : Dummies)

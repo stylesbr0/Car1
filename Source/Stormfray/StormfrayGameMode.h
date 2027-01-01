@@ -2,18 +2,18 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
-#include "EmberfrostGameMode.generated.h"
+#include "StormfrayGameMode.generated.h"
 
 class ATrainingDummy;
 
 // Builds the whole level when play starts, so it works in any empty map.
 UCLASS()
-class AEmberfrostGameMode : public AGameModeBase
+class AStormfrayGameMode : public AGameModeBase
 {
 	GENERATED_BODY()
 
 public:
-	AEmberfrostGameMode();
+	AStormfrayGameMode();
 
 	virtual void StartPlay() override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;

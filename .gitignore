@@ -7,7 +7,7 @@
 /Plugins/**/Binaries/
 /Plugins/**/Intermediate/
 
-# Generated project files (right-click Emberfrost.uproject to recreate)
+# Generated project files (right-click Stormfray.uproject to recreate)
 *.sln
 *.slnx
 *.vcxproj

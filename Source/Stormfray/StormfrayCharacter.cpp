@@ -1,4 +1,4 @@
-#include "EmberfrostCharacter.h"
+#include "StormfrayCharacter.h"
 
 #include "Camera/CameraComponent.h"
 #include "CollisionQueryParams.h"
@@ -9,9 +9,9 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EffectBurst.h"
-#include "Emberfrost.h"
-#include "EmberfrostGameMode.h"
-#include "EmberfrostVisuals.h"
+#include "Stormfray.h"
+#include "StormfrayGameMode.h"
+#include "StormfrayVisuals.h"
 #include "Engine/HitResult.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -28,7 +28,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "TrainingDummy.h"
 
-using namespace EmberfrostRules;
+using namespace StormfrayRules;
 
 namespace
 {
@@ -57,7 +57,7 @@ namespace
 	}
 }
 
-AEmberfrostCharacter::AEmberfrostCharacter()
+AStormfrayCharacter::AStormfrayCharacter()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
@@ -81,9 +81,9 @@ AEmberfrostCharacter::AEmberfrostCharacter()
 	BuildArms();
 }
 
-void AEmberfrostCharacter::BuildArms()
+void AStormfrayCharacter::BuildArms()
 {
-	using namespace EmberfrostVisuals;
+	using namespace StormfrayVisuals;
 
 	RightArm = CreateDefaultSubobject<USceneComponent>(TEXT("RightArm"));
 	RightArm->SetupAttachment(Camera);
@@ -96,33 +96,33 @@ void AEmberfrostCharacter::BuildArms()
 	// Each arm's origin is the wrist, with the forearm running back towards the viewer. Sleeves are long
 	// enough that their ends stay behind the camera at full stretch.
 	const FRotator Lengthwise(90.0, 0.0, 0.0);
-	SleeveParts.Add(AddPart(*this, RightArm, TEXT("RightSleeve"), EEmberfrostShape::Cylinder, FVector(-55.0, 0.0, 0.0), Lengthwise, FVector(10.0, 10.0, 92.0)));
-	SleeveParts.Add(AddPart(*this, LeftArm, TEXT("LeftSleeve"), EEmberfrostShape::Cylinder, FVector(-55.0, 0.0, 0.0), Lengthwise, FVector(10.0, 10.0, 92.0)));
-	BracerParts.Add(AddPart(*this, RightArm, TEXT("RightBracer"), EEmberfrostShape::Cylinder, FVector(-8.0, 0.0, 0.0), Lengthwise, FVector(10.8, 10.8, 9.0)));
-	BracerParts.Add(AddPart(*this, LeftArm, TEXT("LeftBracer"), EEmberfrostShape::Cylinder, FVector(-8.0, 0.0, 0.0), Lengthwise, FVector(10.8, 10.8, 9.0)));
-	SkinParts.Add(AddPart(*this, RightArm, TEXT("RightWrist"), EEmberfrostShape::Cylinder, FVector(-1.0, 0.0, 0.0), Lengthwise, FVector(6.6, 6.6, 8.0)));
-	SkinParts.Add(AddPart(*this, LeftArm, TEXT("LeftWrist"), EEmberfrostShape::Cylinder, FVector(-1.0, 0.0, 0.0), Lengthwise, FVector(6.6, 6.6, 8.0)));
+	SleeveParts.Add(AddPart(*this, RightArm, TEXT("RightSleeve"), EStormfrayShape::Cylinder, FVector(-55.0, 0.0, 0.0), Lengthwise, FVector(10.0, 10.0, 92.0)));
+	SleeveParts.Add(AddPart(*this, LeftArm, TEXT("LeftSleeve"), EStormfrayShape::Cylinder, FVector(-55.0, 0.0, 0.0), Lengthwise, FVector(10.0, 10.0, 92.0)));
+	BracerParts.Add(AddPart(*this, RightArm, TEXT("RightBracer"), EStormfrayShape::Cylinder, FVector(-8.0, 0.0, 0.0), Lengthwise, FVector(10.8, 10.8, 9.0)));
+	BracerParts.Add(AddPart(*this, LeftArm, TEXT("LeftBracer"), EStormfrayShape::Cylinder, FVector(-8.0, 0.0, 0.0), Lengthwise, FVector(10.8, 10.8, 9.0)));
+	SkinParts.Add(AddPart(*this, RightArm, TEXT("RightWrist"), EStormfrayShape::Cylinder, FVector(-1.0, 0.0, 0.0), Lengthwise, FVector(6.6, 6.6, 8.0)));
+	SkinParts.Add(AddPart(*this, LeftArm, TEXT("LeftWrist"), EStormfrayShape::Cylinder, FVector(-1.0, 0.0, 0.0), Lengthwise, FVector(6.6, 6.6, 8.0)));
 
 	// Right hand: a closed fist.
-	SkinParts.Add(AddPart(*this, RightArm, TEXT("Fist"), EEmberfrostShape::Cube, FVector(6.0, 0.0, 0.0), FRotator::ZeroRotator, FVector(8.0, 9.0, 8.0)));
+	SkinParts.Add(AddPart(*this, RightArm, TEXT("Fist"), EStormfrayShape::Cube, FVector(6.0, 0.0, 0.0), FRotator::ZeroRotator, FVector(8.0, 9.0, 8.0)));
 	for (int32 Finger = 0; Finger < 4; ++Finger)
 	{
-		SkinParts.Add(AddPart(*this, RightArm, FString::Printf(TEXT("Knuckle%d"), Finger), EEmberfrostShape::Cube,
+		SkinParts.Add(AddPart(*this, RightArm, FString::Printf(TEXT("Knuckle%d"), Finger), EStormfrayShape::Cube,
 			FVector(11.0, -3.45 + Finger * 2.3, 0.6), FRotator::ZeroRotator, FVector(3.6, 2.0, 6.6)));
 	}
-	SkinParts.Add(AddPart(*this, RightArm, TEXT("RightThumb"), EEmberfrostShape::Cube, FVector(7.5, -5.2, -1.5), FRotator(0.0, 18.0, 0.0), FVector(7.0, 2.4, 2.6)));
+	SkinParts.Add(AddPart(*this, RightArm, TEXT("RightThumb"), EStormfrayShape::Cube, FVector(7.5, -5.2, -1.5), FRotator(0.0, 18.0, 0.0), FVector(7.0, 2.4, 2.6)));
 
 	// Left hand: an open palm facing forwards.
-	SkinParts.Add(AddPart(*this, LeftArm, TEXT("Palm"), EEmberfrostShape::Cube, FVector(4.0, 0.0, 3.5), FRotator(12.0, 0.0, 0.0), FVector(3.0, 8.6, 9.0)));
+	SkinParts.Add(AddPart(*this, LeftArm, TEXT("Palm"), EStormfrayShape::Cube, FVector(4.0, 0.0, 3.5), FRotator(12.0, 0.0, 0.0), FVector(3.0, 8.6, 9.0)));
 	for (int32 Finger = 0; Finger < 4; ++Finger)
 	{
 		const double Side = -3.3 + Finger * 2.2;
-		SkinParts.Add(AddPart(*this, LeftArm, FString::Printf(TEXT("Finger%d"), Finger), EEmberfrostShape::Cube,
+		SkinParts.Add(AddPart(*this, LeftArm, FString::Printf(TEXT("Finger%d"), Finger), EStormfrayShape::Cube,
 			FVector(2.6, Side * 1.15, 11.5), FRotator(14.0, 0.0, Side * 2.5), FVector(2.0, 1.8, 8.0)));
 	}
-	SkinParts.Add(AddPart(*this, LeftArm, TEXT("LeftThumb"), EEmberfrostShape::Cube, FVector(4.0, 6.0, 4.5), FRotator(10.0, 0.0, 42.0), FVector(2.2, 2.2, 7.0)));
+	SkinParts.Add(AddPart(*this, LeftArm, TEXT("LeftThumb"), EStormfrayShape::Cube, FVector(4.0, 6.0, 4.5), FRotator(10.0, 0.0, 42.0), FVector(2.2, 2.2, 7.0)));
 
-	PalmGlow = AddPart(*this, LeftArm, TEXT("PalmGlow"), EEmberfrostShape::Sphere, FVector(13.0, 0.0, 6.0), FRotator::ZeroRotator, FVector(10.0));
+	PalmGlow = AddPart(*this, LeftArm, TEXT("PalmGlow"), EStormfrayShape::Sphere, FVector(13.0, 0.0, 6.0), FRotator::ZeroRotator, FVector(10.0));
 	PalmGlow->SetCastShadow(false);
 	PalmGlow->SetVisibility(false);
 
@@ -144,13 +144,13 @@ void AEmberfrostCharacter::BuildArms()
 	PalmLight->SetCastShadows(false);
 }
 
-void AEmberfrostCharacter::BeginPlay()
+void AStormfrayCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
 	const auto Paint = [this](const TArray<TObjectPtr<UStaticMeshComponent>>& Parts, const FLinearColor& Color)
 	{
-		UMaterialInstanceDynamic* Material = EmberfrostVisuals::MakeSurface(this, Color);
+		UMaterialInstanceDynamic* Material = StormfrayVisuals::MakeSurface(this, Color);
 		for (UStaticMeshComponent* Part : Parts)
 		{
 			Part->SetMaterial(0, Material);
@@ -160,7 +160,7 @@ void AEmberfrostCharacter::BeginPlay()
 	Paint(SleeveParts, FLinearColor(0.07f, 0.075f, 0.11f));
 	Paint(BracerParts, FLinearColor(0.2f, 0.1f, 0.045f));
 
-	PalmMaterial = EmberfrostVisuals::MakeGlow(this, EmberfrostVisuals::FireGlow);
+	PalmMaterial = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::FireGlow);
 	PalmGlow->SetMaterial(0, PalmMaterial);
 
 	if (APlayerController* Player = Cast<APlayerController>(GetController()))
@@ -170,7 +170,7 @@ void AEmberfrostCharacter::BeginPlay()
 	}
 }
 
-void AEmberfrostCharacter::BuildInput()
+void AStormfrayCharacter::BuildInput()
 {
 	if (Controls)
 	{
@@ -222,7 +222,7 @@ void AEmberfrostCharacter::BuildInput()
 	Controls->MapKey(ResetAction, EKeys::R);
 }
 
-void AEmberfrostCharacter::NotifyControllerChanged()
+void AStormfrayCharacter::NotifyControllerChanged()
 {
 	Super::NotifyControllerChanged();
 
@@ -239,7 +239,7 @@ void AEmberfrostCharacter::NotifyControllerChanged()
 	}
 }
 
-void AEmberfrostCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+void AStormfrayCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
@@ -248,22 +248,22 @@ void AEmberfrostCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent);
 	if (!Input)
 	{
-		UE_LOG(LogEmberfrost, Error, TEXT("Enhanced Input is not active, so no controls will work. Check Config/DefaultInput.ini."));
+		UE_LOG(LogStormfray, Error, TEXT("Enhanced Input is not active, so no controls will work. Check Config/DefaultInput.ini."));
 		return;
 	}
 
 	// Triggered fires every frame while a key is down.
-	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AEmberfrostCharacter::OnMove);
-	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AEmberfrostCharacter::OnLook);
+	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnMove);
+	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnLook);
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
 	Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
-	Input->BindAction(StrikeAction, ETriggerEvent::Triggered, this, &AEmberfrostCharacter::OnStrikeHeld);
-	Input->BindAction(FireAction, ETriggerEvent::Triggered, this, &AEmberfrostCharacter::OnFireHeld);
-	Input->BindAction(IceAction, ETriggerEvent::Triggered, this, &AEmberfrostCharacter::OnIceHeld);
-	Input->BindAction(ResetAction, ETriggerEvent::Started, this, &AEmberfrostCharacter::OnReset);
+	Input->BindAction(StrikeAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnStrikeHeld);
+	Input->BindAction(FireAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnFireHeld);
+	Input->BindAction(IceAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnIceHeld);
+	Input->BindAction(ResetAction, ETriggerEvent::Started, this, &AStormfrayCharacter::OnReset);
 }
 
-void AEmberfrostCharacter::OnMove(const FInputActionValue& Value)
+void AStormfrayCharacter::OnMove(const FInputActionValue& Value)
 {
 	const FVector2D Move = Value.Get<FVector2D>();
 	AddMovementInput(GetActorForwardVector(), static_cast<float>(Move.X));
@@ -272,7 +272,7 @@ void AEmberfrostCharacter::OnMove(const FInputActionValue& Value)
 
 // Turns the view directly rather than through AddControllerPitchInput, whose direction and speed depend
 // on a legacy project setting.
-void AEmberfrostCharacter::OnLook(const FInputActionValue& Value)
+void AStormfrayCharacter::OnLook(const FInputActionValue& Value)
 {
 	if (!Controller)
 	{
@@ -287,30 +287,30 @@ void AEmberfrostCharacter::OnLook(const FInputActionValue& Value)
 	Controller->SetControlRotation(View);
 }
 
-void AEmberfrostCharacter::OnStrikeHeld()
+void AStormfrayCharacter::OnStrikeHeld()
 {
 	AttackTimers.NotifyHeld(EAttack::Strike);
 }
 
-void AEmberfrostCharacter::OnFireHeld()
+void AStormfrayCharacter::OnFireHeld()
 {
 	AttackTimers.NotifyHeld(EAttack::Fire);
 }
 
-void AEmberfrostCharacter::OnIceHeld()
+void AStormfrayCharacter::OnIceHeld()
 {
 	AttackTimers.NotifyHeld(EAttack::Ice);
 }
 
-void AEmberfrostCharacter::OnReset()
+void AStormfrayCharacter::OnReset()
 {
-	if (AEmberfrostGameMode* GameMode = GetWorld()->GetAuthGameMode<AEmberfrostGameMode>())
+	if (AStormfrayGameMode* GameMode = GetWorld()->GetAuthGameMode<AStormfrayGameMode>())
 	{
 		GameMode->ResetDummies();
 	}
 }
 
-void AEmberfrostCharacter::Tick(float DeltaSeconds)
+void AStormfrayCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
@@ -344,14 +344,14 @@ void AEmberfrostCharacter::Tick(float DeltaSeconds)
 	UpdateArms(DeltaSeconds);
 }
 
-void AEmberfrostCharacter::StartStrike()
+void AStormfrayCharacter::StartStrike()
 {
 	StrikeTime = 0.0f;
 	bStrikePending = true;
 	ViewKick = 1.5f;
 }
 
-void AEmberfrostCharacter::LandStrike()
+void AStormfrayCharacter::LandStrike()
 {
 	const FVector Start = Camera->GetComponentLocation();
 	const FVector Direction = GetControlRotation().Vector();
@@ -377,15 +377,15 @@ void AEmberfrostCharacter::LandStrike()
 	}
 }
 
-void AEmberfrostCharacter::CastSpell(EAttack Spell)
+void AStormfrayCharacter::CastSpell(EAttack Spell)
 {
 	CastTime = 0.0f;
 	LastSpell = Spell;
 	ViewKick = FMath::Max(ViewKick, 1.0f);
 
 	const bool bFire = Spell == EAttack::Fire;
-	EmberfrostVisuals::SetColor(PalmMaterial, bFire ? EmberfrostVisuals::FireGlow : EmberfrostVisuals::IceGlow);
-	PalmLight->SetLightColor(bFire ? EmberfrostVisuals::FireLight : EmberfrostVisuals::IceLight);
+	StormfrayVisuals::SetColor(PalmMaterial, bFire ? StormfrayVisuals::FireGlow : StormfrayVisuals::IceGlow);
+	PalmLight->SetLightColor(bFire ? StormfrayVisuals::FireLight : StormfrayVisuals::IceLight);
 
 	const FRotator View = GetControlRotation();
 	const FVector Eye = Camera->GetComponentLocation();
@@ -393,14 +393,14 @@ void AEmberfrostCharacter::CastSpell(EAttack Spell)
 	AMagicBolt::Throw(*this, Spell, Eye, Hand, View.Vector());
 }
 
-void AEmberfrostCharacter::NotifyHitLanded(bool bKnockedDown)
+void AStormfrayCharacter::NotifyHitLanded(bool bKnockedDown)
 {
 	HitMarker = 1.0f;
 	bLastHitKnockedDown = bKnockedDown;
 	ViewKick = bKnockedDown ? 4.5f : 3.0f;
 }
 
-void AEmberfrostCharacter::UpdateArms(float DeltaSeconds)
+void AStormfrayCharacter::UpdateArms(float DeltaSeconds)
 {
 	const bool bWalking = GetCharacterMovement()->IsMovingOnGround();
 	const float Speed = bWalking ? static_cast<float>(GetVelocity().Size2D()) / GetCharacterMovement()->MaxWalkSpeed : 0.0f;

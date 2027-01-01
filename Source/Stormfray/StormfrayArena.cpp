@@ -1,4 +1,4 @@
-#include "EmberfrostArena.h"
+#include "StormfrayArena.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -7,7 +7,7 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "EmberfrostVisuals.h"
+#include "StormfrayVisuals.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -24,14 +24,14 @@ namespace
 	constexpr double Mortar = 4.0;
 }
 
-AEmberfrostArena::AEmberfrostArena()
+AStormfrayArena::AStormfrayArena()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 
-	CubeMesh = EmberfrostVisuals::FindShape(EEmberfrostShape::Cube);
-	SphereMesh = EmberfrostVisuals::FindShape(EEmberfrostShape::Sphere);
+	CubeMesh = StormfrayVisuals::FindShape(EStormfrayShape::Cube);
+	SphereMesh = StormfrayVisuals::FindShape(EStormfrayShape::Sphere);
 
 	Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
 	Atmosphere->SetupAttachment(GetRootComponent());
@@ -75,11 +75,11 @@ AEmberfrostArena::AEmberfrostArena()
 		Lamp->SetIntensity(45.0f);
 		Lamp->SetAttenuationRadius(1100.0f);
 		Lamp->SetCastShadows(false);
-		Lamp->SetLightColor((Corner & 2) ? EmberfrostVisuals::IceLight : EmberfrostVisuals::FireLight);
+		Lamp->SetLightColor((Corner & 2) ? StormfrayVisuals::IceLight : StormfrayVisuals::FireLight);
 	}
 }
 
-TArray<FVector> AEmberfrostArena::GetDummySpots()
+TArray<FVector> AStormfrayArena::GetDummySpots()
 {
 	return {
 		FVector(-450.0, -330.0, 0.0),
@@ -90,13 +90,13 @@ TArray<FVector> AEmberfrostArena::GetDummySpots()
 		FVector(850.0, 280.0, 0.0)};
 }
 
-void AEmberfrostArena::BeginPlay()
+void AStormfrayArena::BeginPlay()
 {
 	Super::BeginPlay();
 
 	for (const float Shade : {0.13f, 0.17f, 0.21f, 0.26f})
 	{
-		StoneMaterials.Add(EmberfrostVisuals::MakeSurface(this, FLinearColor(Shade, Shade * 0.95f, Shade * 0.87f)));
+		StoneMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(Shade, Shade * 0.95f, Shade * 0.87f)));
 	}
 
 	// Fixed seed: the arena looks the same every time.
@@ -106,7 +106,7 @@ void AEmberfrostArena::BeginPlay()
 	BuildPillars(Random);
 }
 
-UBoxComponent* AEmberfrostArena::AddBlocker(const FString& Name, const FVector& Center, const FVector& HalfSize)
+UBoxComponent* AStormfrayArena::AddBlocker(const FString& Name, const FVector& Center, const FVector& HalfSize)
 {
 	UBoxComponent* Blocker = CreateDefaultSubobject<UBoxComponent>(FName(*Name));
 	Blocker->SetupAttachment(GetRootComponent());
@@ -116,7 +116,7 @@ UBoxComponent* AEmberfrostArena::AddBlocker(const FString& Name, const FVector& 
 	return Blocker;
 }
 
-UStaticMeshComponent* AEmberfrostArena::AddStone(UStaticMesh* Mesh, UMaterialInstanceDynamic* Material, const FVector& Center, const FVector& SizeCm, double Yaw)
+UStaticMeshComponent* AStormfrayArena::AddStone(UStaticMesh* Mesh, UMaterialInstanceDynamic* Material, const FVector& Center, const FVector& SizeCm, double Yaw)
 {
 	UStaticMeshComponent* Stone = NewObject<UStaticMeshComponent>(this);
 	Stone->SetupAttachment(GetRootComponent());
@@ -131,14 +131,14 @@ UStaticMeshComponent* AEmberfrostArena::AddStone(UStaticMesh* Mesh, UMaterialIns
 	return Stone;
 }
 
-UMaterialInstanceDynamic* AEmberfrostArena::PickStone(const FRandomStream& Random) const
+UMaterialInstanceDynamic* AStormfrayArena::PickStone(const FRandomStream& Random) const
 {
 	return StoneMaterials[Random.RandRange(0, StoneMaterials.Num() - 1)];
 }
 
-void AEmberfrostArena::BuildFloor(const FRandomStream& Random)
+void AStormfrayArena::BuildFloor(const FRandomStream& Random)
 {
-	UMaterialInstanceDynamic* Grout = EmberfrostVisuals::MakeSurface(this, FLinearColor(0.035f, 0.033f, 0.03f));
+	UMaterialInstanceDynamic* Grout = StormfrayVisuals::MakeSurface(this, FLinearColor(0.035f, 0.033f, 0.03f));
 	AddStone(CubeMesh, Grout, FVector(0.0, 0.0, -14.0), FVector(HalfArena * 2.0, HalfArena * 2.0, 20.0));
 
 	constexpr int32 TilesPerSide = 10;
@@ -154,9 +154,9 @@ void AEmberfrostArena::BuildFloor(const FRandomStream& Random)
 	}
 }
 
-void AEmberfrostArena::BuildWalls(const FRandomStream& Random)
+void AStormfrayArena::BuildWalls(const FRandomStream& Random)
 {
-	UMaterialInstanceDynamic* Grout = EmberfrostVisuals::MakeSurface(this, FLinearColor(0.035f, 0.033f, 0.03f));
+	UMaterialInstanceDynamic* Grout = StormfrayVisuals::MakeSurface(this, FLinearColor(0.035f, 0.033f, 0.03f));
 
 	constexpr int32 Courses = 4;
 	constexpr int32 BlocksPerCourse = 9;
@@ -201,10 +201,10 @@ void AEmberfrostArena::BuildWalls(const FRandomStream& Random)
 	}
 }
 
-void AEmberfrostArena::BuildPillars(const FRandomStream& Random)
+void AStormfrayArena::BuildPillars(const FRandomStream& Random)
 {
-	UMaterialInstanceDynamic* Ember = EmberfrostVisuals::MakeGlow(this, EmberfrostVisuals::FireGlow);
-	UMaterialInstanceDynamic* Frost = EmberfrostVisuals::MakeGlow(this, EmberfrostVisuals::IceGlow);
+	UMaterialInstanceDynamic* Ember = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::FireGlow);
+	UMaterialInstanceDynamic* Frost = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::IceGlow);
 
 	constexpr int32 Drums = 3;
 	constexpr double DrumHeight = PillarHeight / Drums;

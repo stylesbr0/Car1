@@ -6,15 +6,15 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EffectBurst.h"
-#include "EmberfrostCharacter.h"
-#include "EmberfrostVisuals.h"
+#include "StormfrayCharacter.h"
+#include "StormfrayVisuals.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "TrainingDummy.h"
 
-using namespace EmberfrostRules;
+using namespace StormfrayRules;
 
 namespace
 {
@@ -30,14 +30,14 @@ AMagicBolt::AMagicBolt()
 
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 
-	Core = EmberfrostVisuals::AddPart(*this, GetRootComponent(), TEXT("Core"), EEmberfrostShape::Sphere,
+	Core = StormfrayVisuals::AddPart(*this, GetRootComponent(), TEXT("Core"), EStormfrayShape::Sphere,
 		FVector::ZeroVector, FRotator::ZeroRotator, FVector(24.0));
 	Core->SetCastShadow(false);
 
 	for (int32 Index = 0; Index < NumTrailParts; ++Index)
 	{
-		UStaticMeshComponent* Part = EmberfrostVisuals::AddPart(*this, GetRootComponent(), FString::Printf(TEXT("Trail%d"), Index),
-			EEmberfrostShape::Sphere, FVector::ZeroVector, FRotator::ZeroRotator, FVector::ZeroVector);
+		UStaticMeshComponent* Part = StormfrayVisuals::AddPart(*this, GetRootComponent(), FString::Printf(TEXT("Trail%d"), Index),
+			EStormfrayShape::Sphere, FVector::ZeroVector, FRotator::ZeroRotator, FVector::ZeroVector);
 		Part->SetCastShadow(false);
 		Trail.Add(Part);
 	}
@@ -87,10 +87,10 @@ void AMagicBolt::Launch(EAttack InSpell, const FVector& EyeLocation, const FVect
 
 	Velocity = Direction * (bFire ? FireSpeed : IceSpeed);
 	SweepRadius = bFire ? 12.0 : 18.0;
-	Light->SetLightColor(bFire ? EmberfrostVisuals::FireLight : EmberfrostVisuals::IceLight);
+	Light->SetLightColor(bFire ? StormfrayVisuals::FireLight : StormfrayVisuals::IceLight);
 
-	UMaterialInstanceDynamic* CoreMaterial = EmberfrostVisuals::MakeGlow(this, bFire ? EmberfrostVisuals::FlameGlow : EmberfrostVisuals::IceGlow);
-	UMaterialInstanceDynamic* TrailMaterial = EmberfrostVisuals::MakeGlow(this, bFire ? EmberfrostVisuals::FireGlow : EmberfrostVisuals::IceGlow * 0.4f);
+	UMaterialInstanceDynamic* CoreMaterial = StormfrayVisuals::MakeGlow(this, bFire ? StormfrayVisuals::FlameGlow : StormfrayVisuals::IceGlow);
+	UMaterialInstanceDynamic* TrailMaterial = StormfrayVisuals::MakeGlow(this, bFire ? StormfrayVisuals::FireGlow : StormfrayVisuals::IceGlow * 0.4f);
 	Core->SetMaterial(0, CoreMaterial);
 	for (UStaticMeshComponent* Part : Trail)
 	{
@@ -159,7 +159,7 @@ bool AMagicBolt::Advance(const FVector& Start, const FVector& End)
 	if (ATrainingDummy* Dummy = Cast<ATrainingDummy>(Hit.GetActor()))
 	{
 		const bool bKnockedDown = Dummy->ReceiveAttack(Spell, Direction);
-		if (AEmberfrostCharacter* Hero = Cast<AEmberfrostCharacter>(GetInstigator()))
+		if (AStormfrayCharacter* Hero = Cast<AStormfrayCharacter>(GetInstigator()))
 		{
 			Hero->NotifyHitLanded(bKnockedDown);
 		}

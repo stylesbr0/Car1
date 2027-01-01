@@ -8,7 +8,7 @@ class USceneComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
-enum class EEmberfrostShape : uint8
+enum class EStormfrayShape : uint8
 {
 	Cube,
 	Sphere,
@@ -17,13 +17,13 @@ enum class EEmberfrostShape : uint8
 };
 
 // Everything on screen is built from the engine's basic shapes (100 cm across, pivot in the middle).
-namespace EmberfrostVisuals
+namespace StormfrayVisuals
 {
 	// Call only from a UObject constructor.
-	UStaticMesh* FindShape(EEmberfrostShape Shape);
+	UStaticMesh* FindShape(EStormfrayShape Shape);
 
 	// Creates a mesh part without collision. Call only from Owner's constructor. SizeCm is the full size.
-	UStaticMeshComponent* AddPart(AActor& Owner, USceneComponent* Parent, const FString& Name, EEmberfrostShape Shape,
+	UStaticMeshComponent* AddPart(AActor& Owner, USceneComponent* Parent, const FString& Name, EStormfrayShape Shape,
 		const FVector& Location, const FRotator& Rotation, const FVector& SizeCm);
 
 	// Ordinary lit surface.

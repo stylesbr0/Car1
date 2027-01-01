@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "EmberfrostArena.generated.h"
+#include "StormfrayArena.generated.h"
 
 class UBoxComponent;
 class UDirectionalLightComponent;
@@ -14,12 +14,12 @@ class UStaticMeshComponent;
 
 // The walled stone arena with its sky and lights. The floor's top surface is at Z = 0.
 UCLASS(NotBlueprintable)
-class AEmberfrostArena : public AActor
+class AStormfrayArena : public AActor
 {
 	GENERATED_BODY()
 
 public:
-	AEmberfrostArena();
+	AStormfrayArena();
 
 	static FVector GetPlayerStart() { return FVector(-1150.0, 0.0, 100.0); }
 	static TArray<FVector> GetDummySpots();

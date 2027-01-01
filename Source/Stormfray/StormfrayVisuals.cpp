@@ -1,8 +1,8 @@
-#include "EmberfrostVisuals.h"
+#include "StormfrayVisuals.h"
 
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Emberfrost.h"
+#include "Stormfray.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
@@ -12,7 +12,7 @@
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
-namespace EmberfrostVisuals
+namespace StormfrayVisuals
 {
 	const FLinearColor FireGlow(9.0f, 2.2f, 0.25f);
 	const FLinearColor FlameGlow(8.0f, 4.5f, 0.6f);
@@ -22,7 +22,7 @@ namespace EmberfrostVisuals
 
 	static const FName ColorParameter(TEXT("Color"));
 
-	UStaticMesh* FindShape(EEmberfrostShape Shape)
+	UStaticMesh* FindShape(EStormfrayShape Shape)
 	{
 		static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 		static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
@@ -31,18 +31,18 @@ namespace EmberfrostVisuals
 
 		switch (Shape)
 		{
-		case EEmberfrostShape::Sphere:
+		case EStormfrayShape::Sphere:
 			return Sphere.Object;
-		case EEmberfrostShape::Cylinder:
+		case EStormfrayShape::Cylinder:
 			return Cylinder.Object;
-		case EEmberfrostShape::Cone:
+		case EStormfrayShape::Cone:
 			return Cone.Object;
 		default:
 			return Cube.Object;
 		}
 	}
 
-	UStaticMeshComponent* AddPart(AActor& Owner, USceneComponent* Parent, const FString& Name, EEmberfrostShape Shape,
+	UStaticMeshComponent* AddPart(AActor& Owner, USceneComponent* Parent, const FString& Name, EStormfrayShape Shape,
 		const FVector& Location, const FRotator& Rotation, const FVector& SizeCm)
 	{
 		UStaticMeshComponent* Part = Owner.CreateDefaultSubobject<UStaticMeshComponent>(FName(*Name));
@@ -84,7 +84,7 @@ namespace EmberfrostVisuals
 		if (!bWarned)
 		{
 			bWarned = true;
-			UE_LOG(LogEmberfrost, Warning, TEXT("No tintable unlit engine material found; glowing parts will use a lit material."));
+			UE_LOG(LogStormfray, Warning, TEXT("No tintable unlit engine material found; glowing parts will use a lit material."));
 		}
 		return GetSurfaceMaterial();
 	}

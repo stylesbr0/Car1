@@ -21,12 +21,12 @@ public:
 
 	// EyeLocation is where the caster looks from. The gap between it and the hand is checked at once, so
 	// point-blank casts hit instead of starting behind the target.
-	static void Throw(APawn& Caster, EmberfrostRules::EAttack InSpell, const FVector& EyeLocation, const FVector& HandLocation, const FVector& AimDirection);
+	static void Throw(APawn& Caster, StormfrayRules::EAttack InSpell, const FVector& EyeLocation, const FVector& HandLocation, const FVector& AimDirection);
 
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
-	EmberfrostRules::EAttack Spell = EmberfrostRules::EAttack::Fire;
+	StormfrayRules::EAttack Spell = StormfrayRules::EAttack::Fire;
 	FVector Velocity = FVector::ZeroVector;
 	double SweepRadius = 12.0;
 	double Travelled = 0.0;
@@ -41,7 +41,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Light;
 
-	void Launch(EmberfrostRules::EAttack InSpell, const FVector& EyeLocation, const FVector& Direction);
+	void Launch(StormfrayRules::EAttack InSpell, const FVector& EyeLocation, const FVector& Direction);
 	void UpdateLook();
 
 	// Moves to End, or stops at the first thing hit. Returns false once the bolt is spent.

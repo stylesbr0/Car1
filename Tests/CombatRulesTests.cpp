@@ -1,15 +1,15 @@
-// Engine-independent checks for Source/Emberfrost/CombatRules.h. From the repo root:
+// Engine-independent checks for Source/Stormfray/CombatRules.h. From the repo root:
 //   g++ -std=c++20 -Wall -Wextra Tests/CombatRulesTests.cpp -o Tests/CombatRulesTests && Tests/CombatRulesTests
 // or, in a Visual Studio "Developer Command Prompt":
 //   cl /std:c++20 /EHsc /W4 Tests\CombatRulesTests.cpp /Fe:Tests\CombatRulesTests.exe && Tests\CombatRulesTests.exe
 
-#include "../Source/Emberfrost/CombatRules.h"
+#include "../Source/Stormfray/CombatRules.h"
 
 #include <cmath>
 #include <cstdio>
 #include <initializer_list>
 
-using namespace EmberfrostRules;
+using namespace StormfrayRules;
 
 static int Failures = 0;
 

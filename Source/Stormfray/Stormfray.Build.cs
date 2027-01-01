@@ -1,8 +1,8 @@
 using UnrealBuildTool;
 
-public class Emberfrost : ModuleRules
+public class Stormfray : ModuleRules
 {
-	public Emberfrost(ReadOnlyTargetRules Target) : base(Target)
+	public Stormfray(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 

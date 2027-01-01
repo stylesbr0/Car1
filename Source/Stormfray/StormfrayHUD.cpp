@@ -1,15 +1,15 @@
-#include "EmberfrostHUD.h"
+#include "StormfrayHUD.h"
 
 #include "CombatRules.h"
-#include "EmberfrostCharacter.h"
-#include "EmberfrostGameMode.h"
+#include "StormfrayCharacter.h"
+#include "StormfrayGameMode.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/World.h"
 #include "TrainingDummy.h"
 
-using namespace EmberfrostRules;
+using namespace StormfrayRules;
 
 namespace
 {
@@ -23,7 +23,7 @@ namespace
 	const FLinearColor KnockdownColor(1.0f, 0.25f, 0.15f);
 }
 
-void AEmberfrostHUD::DrawHUD()
+void AStormfrayHUD::DrawHUD()
 {
 	Super::DrawHUD();
 
@@ -35,7 +35,7 @@ void AEmberfrostHUD::DrawHUD()
 
 	UnitScale = FMath::Max(0.55f, Canvas->ClipY / 1080.0f);
 
-	if (const AEmberfrostGameMode* GameMode = World->GetAuthGameMode<AEmberfrostGameMode>())
+	if (const AStormfrayGameMode* GameMode = World->GetAuthGameMode<AStormfrayGameMode>())
 	{
 		for (const ATrainingDummy* Dummy : GameMode->GetDummies())
 		{
@@ -47,7 +47,7 @@ void AEmberfrostHUD::DrawHUD()
 		DrawTargetsLeft(*GameMode);
 	}
 
-	if (const AEmberfrostCharacter* Hero = Cast<AEmberfrostCharacter>(GetOwningPawn()))
+	if (const AStormfrayCharacter* Hero = Cast<AStormfrayCharacter>(GetOwningPawn()))
 	{
 		DrawCrosshair(*Hero);
 		DrawAttacks(*Hero);
@@ -55,7 +55,7 @@ void AEmberfrostHUD::DrawHUD()
 	DrawControls();
 }
 
-void AEmberfrostHUD::DrawLabel(const FString& Text, float X, float Y, float Height, const FLinearColor& Color, float Align)
+void AStormfrayHUD::DrawLabel(const FString& Text, float X, float Y, float Height, const FLinearColor& Color, float Align)
 {
 	// Measuring first keeps the layout right whatever size the engine font is.
 	UFont* Font = GEngine->GetLargeFont();
@@ -74,14 +74,14 @@ void AEmberfrostHUD::DrawLabel(const FString& Text, float X, float Y, float Heig
 	DrawText(Text, Color, Left, Y, Font, Scale);
 }
 
-void AEmberfrostHUD::DrawBar(float X, float Y, float Width, float Height, float Fraction, const FLinearColor& Color)
+void AStormfrayHUD::DrawBar(float X, float Y, float Width, float Height, float Fraction, const FLinearColor& Color)
 {
 	const float Edge = FMath::Max(1.0f, 2.0f * UnitScale);
 	DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.7f), X - Edge, Y - Edge, Width + Edge * 2.0f, Height + Edge * 2.0f);
 	DrawRect(Color, X, Y, Width * FMath::Clamp(Fraction, 0.0f, 1.0f), Height);
 }
 
-void AEmberfrostHUD::DrawDummyStatus(const ATrainingDummy& Dummy)
+void AStormfrayHUD::DrawDummyStatus(const ATrainingDummy& Dummy)
 {
 	const FVector Screen = Project(Dummy.GetLabelLocation());
 	if (Screen.Z <= 0.0)
@@ -120,7 +120,7 @@ void AEmberfrostHUD::DrawDummyStatus(const ATrainingDummy& Dummy)
 	DrawBar(Left, Y, Width, Height, State.Health / MaxHealth, BarColor);
 }
 
-void AEmberfrostHUD::DrawTargetsLeft(const AEmberfrostGameMode& GameMode)
+void AStormfrayHUD::DrawTargetsLeft(const AStormfrayGameMode& GameMode)
 {
 	const int32 Total = GameMode.GetDummies().Num();
 	const int32 Standing = GameMode.CountStanding();
@@ -146,7 +146,7 @@ void AEmberfrostHUD::DrawTargetsLeft(const AEmberfrostGameMode& GameMode)
 	}
 }
 
-void AEmberfrostHUD::DrawCrosshair(const AEmberfrostCharacter& Hero)
+void AStormfrayHUD::DrawCrosshair(const AStormfrayCharacter& Hero)
 {
 	const float X = Canvas->ClipX / 2.0f;
 	const float Y = Canvas->ClipY / 2.0f;
@@ -175,7 +175,7 @@ void AEmberfrostHUD::DrawCrosshair(const AEmberfrostCharacter& Hero)
 	}
 }
 
-void AEmberfrostHUD::DrawAttacks(const AEmberfrostCharacter& Hero)
+void AStormfrayHUD::DrawAttacks(const AStormfrayCharacter& Hero)
 {
 	struct FAttackPanel
 	{
@@ -211,7 +211,7 @@ void AEmberfrostHUD::DrawAttacks(const AEmberfrostCharacter& Hero)
 	}
 }
 
-void AEmberfrostHUD::DrawControls()
+void AStormfrayHUD::DrawControls()
 {
 	const TCHAR* const Lines[] = {
 		TEXT("WASD - move"),

@@ -2,7 +2,7 @@
 
 // Combat numbers and state rules. Deliberately free of Unreal headers so Tests/CombatRulesTests.cpp
 // can exercise them with any C++ compiler.
-namespace EmberfrostRules
+namespace StormfrayRules
 {
 	enum class EAttack : unsigned char
 	{

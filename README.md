@@ -1,4 +1,4 @@
-# Emberfrost (working title)
+# Stormfray
 
 A first-person melee and magic game for Unreal Engine 5.9. This first playable version is one stone arena with six training dummies. You strike with your right fist and cast fire and ice with your left hand.
 
@@ -29,24 +29,24 @@ With **Game development with C++** selected, also tick these in the panel on the
 
 ## 2. Get the project
 
-Download or clone this repository into a short folder path such as `C:\Dev\Emberfrost`. Avoid OneDrive folders and very long paths. If you downloaded a ZIP, extract it first.
+Until this change is merged, `main` still has only the old README. Download the game from [pull request #1](https://github.com/stylesbr0/Car1/pull/1): open **Files changed**, or use GitHub's **Code** menu on that branch and choose **Download ZIP**. Extract it into a short folder path such as `C:\Dev\Stormfray`. Avoid OneDrive folders and very long paths. After the pull request is merged, the same steps apply to a download of `main`.
 
 ## 3. Generate the Visual Studio files
 
-Right-click `Emberfrost.uproject` and choose **Generate Visual Studio project files**. On Windows 11 you may need **Show more options** first.
+Right-click `Stormfray.uproject` and choose **Generate Visual Studio project files**. On Windows 11 you may need **Show more options** first.
 
-This creates a solution file called `Emberfrost` next to the `.uproject`. If you don't see the menu option, start the Epic Games Launcher once and try again.
+This creates a solution file called `Stormfray` next to the `.uproject`. If you don't see the menu option, start the Epic Games Launcher once and try again.
 
 ## 4. Build
 
-1. Open the `Emberfrost` solution in Visual Studio.
+1. Open the `Stormfray` solution in Visual Studio.
 2. In the toolbar, choose **Development Editor** and **Win64**.
-3. In **Solution Explorer**, right-click **Emberfrost** (under **Games**) and choose **Build**.
+3. In **Solution Explorer**, right-click **Stormfray** (under **Games**) and choose **Build**.
 4. Wait for the **Output** window to say the build succeeded.
 
 ## 5. Play
 
-1. Double-click `Emberfrost.uproject`. The first launch is slow while Unreal prepares shaders.
+1. Double-click `Stormfray.uproject`. The first launch is slow while Unreal prepares shaders.
 2. The editor opens on an empty black level. That is expected, because the arena is built when you press Play.
 3. Press **Play** in the toolbar, or Alt+P.
 4. If the mouse doesn't turn the view, click once inside the game view.
@@ -89,13 +89,13 @@ Hold an attack to repeat it.
 ```
 
 - **Unreal says modules are missing or need rebuilding.** Close the message and do step 4 again, where the errors are easier to read.
-- **The editor opens but something is wrong in the game.** Open **Window > Output Log** in Unreal, or the file `Saved\Logs\Emberfrost.log`. Messages from this project start with `LogEmberfrost`.
-- **Play shows an empty level.** Open **Edit > Project Settings > Maps & Modes** and check that **Default GameMode** is `EmberfrostGameMode`.
+- **The editor opens but something is wrong in the game.** Open **Window > Output Log** in Unreal, or the file `Saved\Logs\Stormfray.log`. Messages from this project start with `LogStormfray`.
+- **Play shows an empty level.** Open **Edit > Project Settings > Maps & Modes** and check that **Default GameMode** is `StormfrayGameMode`.
 
 ## For developers
 
-- `Source/Emberfrost/CombatRules.h` holds damage, timings and cooldowns. It uses no Unreal code.
-- `EmberfrostGameMode` creates the arena and dummies, `EmberfrostCharacter` is the player, and `EmberfrostHUD` draws the screen text.
+- `Source/Stormfray/CombatRules.h` holds damage, timings and cooldowns. It uses no Unreal code.
+- `StormfrayGameMode` creates the arena and dummies, `StormfrayCharacter` is the player, and `StormfrayHUD` draws the screen text.
 - The combat rules have tests that run without Unreal, using any C++20 compiler:
 
 ```bash

@@ -5,14 +5,14 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EffectBurst.h"
-#include "EmberfrostVisuals.h"
+#include "StormfrayVisuals.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
-using namespace EmberfrostRules;
+using namespace StormfrayRules;
 
 namespace
 {
@@ -44,9 +44,9 @@ ATrainingDummy::ATrainingDummy()
 	Blocker->SetRelativeLocation(FVector(0.0, 0.0, BlockerHalfHeight));
 	Blocker->SetCollisionProfileName(UCollisionProfile::BlockAllDynamic_ProfileName);
 
-	using namespace EmberfrostVisuals;
+	using namespace StormfrayVisuals;
 
-	WoodParts.Add(AddPart(*this, GetRootComponent(), TEXT("Base"), EEmberfrostShape::Cylinder,
+	WoodParts.Add(AddPart(*this, GetRootComponent(), TEXT("Base"), EStormfrayShape::Cylinder,
 		FVector(0.0, 0.0, 5.0), FRotator::ZeroRotator, FVector(80.0, 80.0, 10.0)));
 
 	// Everything that leans and falls hangs off Body, which pivots at the base.
@@ -54,28 +54,28 @@ ATrainingDummy::ATrainingDummy()
 	Body->SetupAttachment(GetRootComponent());
 	Body->SetRelativeLocation(FVector(0.0, 0.0, 10.0));
 
-	WoodParts.Add(AddPart(*this, Body, TEXT("Post"), EEmberfrostShape::Cylinder,
+	WoodParts.Add(AddPart(*this, Body, TEXT("Post"), EStormfrayShape::Cylinder,
 		FVector(0.0, 0.0, 40.0), FRotator::ZeroRotator, FVector(13.0, 13.0, 80.0)));
-	WoodParts.Add(AddPart(*this, Body, TEXT("Crossbar"), EEmberfrostShape::Cylinder,
+	WoodParts.Add(AddPart(*this, Body, TEXT("Crossbar"), EStormfrayShape::Cylinder,
 		FVector(0.0, 0.0, 122.0), FRotator(0.0, 0.0, 90.0), FVector(11.0, 11.0, 125.0)));
 
-	StrawParts.Add(AddPart(*this, Body, TEXT("Torso"), EEmberfrostShape::Cylinder,
+	StrawParts.Add(AddPart(*this, Body, TEXT("Torso"), EStormfrayShape::Cylinder,
 		FVector(0.0, 0.0, 102.0), FRotator::ZeroRotator, FVector(50.0, 50.0, 72.0)));
-	StrawParts.Add(AddPart(*this, Body, TEXT("Head"), EEmberfrostShape::Sphere,
+	StrawParts.Add(AddPart(*this, Body, TEXT("Head"), EStormfrayShape::Sphere,
 		FVector(0.0, 0.0, 160.0), FRotator::ZeroRotator, FVector(36.0, 36.0, 42.0)));
-	StrawParts.Add(AddPart(*this, Body, TEXT("LeftMitt"), EEmberfrostShape::Sphere,
+	StrawParts.Add(AddPart(*this, Body, TEXT("LeftMitt"), EStormfrayShape::Sphere,
 		FVector(0.0, -62.0, 122.0), FRotator::ZeroRotator, FVector(22.0)));
-	StrawParts.Add(AddPart(*this, Body, TEXT("RightMitt"), EEmberfrostShape::Sphere,
+	StrawParts.Add(AddPart(*this, Body, TEXT("RightMitt"), EStormfrayShape::Sphere,
 		FVector(0.0, 62.0, 122.0), FRotator::ZeroRotator, FVector(22.0)));
 
-	TargetRing = AddPart(*this, Body, TEXT("TargetRing"), EEmberfrostShape::Cylinder,
+	TargetRing = AddPart(*this, Body, TEXT("TargetRing"), EStormfrayShape::Cylinder,
 		FVector(24.5, 0.0, 106.0), FRotator(90.0, 0.0, 0.0), FVector(34.0, 34.0, 4.0));
-	TargetCenter = AddPart(*this, Body, TEXT("TargetCenter"), EEmberfrostShape::Cylinder,
+	TargetCenter = AddPart(*this, Body, TEXT("TargetCenter"), EStormfrayShape::Cylinder,
 		FVector(25.5, 0.0, 106.0), FRotator(90.0, 0.0, 0.0), FVector(16.0, 16.0, 4.0));
 
 	for (int32 Index = 0; Index < NumFlames; ++Index)
 	{
-		UStaticMeshComponent* Flame = AddPart(*this, Body, FString::Printf(TEXT("Flame%d"), Index), EEmberfrostShape::Cone,
+		UStaticMeshComponent* Flame = AddPart(*this, Body, FString::Printf(TEXT("Flame%d"), Index), EStormfrayShape::Cone,
 			FVector::ZeroVector, FRotator::ZeroRotator, FVector(20.0));
 		Flame->SetCastShadow(false);
 		Flame->SetVisibility(false);
@@ -88,7 +88,7 @@ ATrainingDummy::ATrainingDummy()
 		const bool bUpper = Index % 2 == 1;
 		const double Yaw = Index * (360.0 / NumIceShards);
 		const FVector Outward = FRotator(0.0, Yaw, 0.0).Vector();
-		UStaticMeshComponent* Shard = AddPart(*this, Body, FString::Printf(TEXT("IceShard%d"), Index), EEmberfrostShape::Cone,
+		UStaticMeshComponent* Shard = AddPart(*this, Body, FString::Printf(TEXT("IceShard%d"), Index), EStormfrayShape::Cone,
 			Outward * (bUpper ? 24.0 : 30.0) + FVector(0.0, 0.0, bUpper ? 118.0 : 34.0),
 			FRotator(-24.0, Yaw, 0.0), FVector::ZeroVector);
 		Shard->SetCastShadow(false);
@@ -113,30 +113,30 @@ void ATrainingDummy::BeginPlay()
 	// Out of step with each other, so the row does not sway as one.
 	SwayTime = FMath::FRandRange(0.0f, 10.0f);
 
-	StrawMaterial = EmberfrostVisuals::MakeSurface(this, StrawColor);
+	StrawMaterial = StormfrayVisuals::MakeSurface(this, StrawColor);
 	for (UStaticMeshComponent* Part : StrawParts)
 	{
 		Part->SetMaterial(0, StrawMaterial);
 	}
 
-	WoodMaterial = EmberfrostVisuals::MakeSurface(this, WoodColor);
+	WoodMaterial = StormfrayVisuals::MakeSurface(this, WoodColor);
 	for (UStaticMeshComponent* Part : WoodParts)
 	{
 		Part->SetMaterial(0, WoodMaterial);
 	}
 
-	TargetRing->SetMaterial(0, EmberfrostVisuals::MakeSurface(this, FLinearColor(0.55f, 0.03f, 0.025f)));
-	TargetCenter->SetMaterial(0, EmberfrostVisuals::MakeSurface(this, FLinearColor(0.8f, 0.76f, 0.66f)));
+	TargetRing->SetMaterial(0, StormfrayVisuals::MakeSurface(this, FLinearColor(0.55f, 0.03f, 0.025f)));
+	TargetCenter->SetMaterial(0, StormfrayVisuals::MakeSurface(this, FLinearColor(0.8f, 0.76f, 0.66f)));
 
-	UMaterialInstanceDynamic* Deep = EmberfrostVisuals::MakeGlow(this, EmberfrostVisuals::FireGlow);
-	UMaterialInstanceDynamic* Bright = EmberfrostVisuals::MakeGlow(this, EmberfrostVisuals::FlameGlow);
+	UMaterialInstanceDynamic* Deep = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::FireGlow);
+	UMaterialInstanceDynamic* Bright = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::FlameGlow);
 	for (int32 Index = 0; Index < Flames.Num(); ++Index)
 	{
 		Flames[Index]->SetMaterial(0, Index % 3 == 0 ? Bright : Deep);
 	}
 
-	UMaterialInstanceDynamic* Ice = EmberfrostVisuals::MakeSurface(this, FLinearColor(0.5f, 0.82f, 1.0f));
-	UMaterialInstanceDynamic* IceCore = EmberfrostVisuals::MakeGlow(this, EmberfrostVisuals::IceGlow * 0.25f);
+	UMaterialInstanceDynamic* Ice = StormfrayVisuals::MakeSurface(this, FLinearColor(0.5f, 0.82f, 1.0f));
+	UMaterialInstanceDynamic* IceCore = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::IceGlow * 0.25f);
 	for (int32 Index = 0; Index < IceShards.Num(); ++Index)
 	{
 		IceShards[Index]->SetMaterial(0, Index % 3 == 0 ? IceCore : Ice);
@@ -285,8 +285,8 @@ void ATrainingDummy::UpdateColors(float DeltaSeconds)
 		Straw = FMath::Lerp(StrawColor * 0.35f, BurningColor, Flicker);
 	}
 
-	EmberfrostVisuals::SetColor(StrawMaterial, FMath::Lerp(Straw, FLinearColor::White, HitFlash));
-	EmberfrostVisuals::SetColor(WoodMaterial, FMath::Lerp(Wood, FLinearColor::White, HitFlash));
+	StormfrayVisuals::SetColor(StrawMaterial, FMath::Lerp(Straw, FLinearColor::White, HitFlash));
+	StormfrayVisuals::SetColor(WoodMaterial, FMath::Lerp(Wood, FLinearColor::White, HitFlash));
 }
 
 void ATrainingDummy::UpdateFlames()
@@ -349,12 +349,12 @@ void ATrainingDummy::UpdateStatusLight()
 	StatusLight->SetVisibility(bBurning || bFrozen);
 	if (bBurning)
 	{
-		StatusLight->SetLightColor(EmberfrostVisuals::FireLight);
+		StatusLight->SetLightColor(StormfrayVisuals::FireLight);
 		StatusLight->SetIntensity(34.0f + 10.0f * FMath::Sin(EffectTime * 23.0f) * FMath::Sin(EffectTime * 9.0f));
 	}
 	else if (bFrozen)
 	{
-		StatusLight->SetLightColor(EmberfrostVisuals::IceLight);
+		StatusLight->SetLightColor(StormfrayVisuals::IceLight);
 		StatusLight->SetIntensity(18.0f);
 	}
 }

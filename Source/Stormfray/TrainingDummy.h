@@ -24,11 +24,11 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	// Direction is the way the attack was travelling. Returns true when this hit knocked the dummy down.
-	bool ReceiveAttack(EmberfrostRules::EAttack Attack, const FVector& Direction);
+	bool ReceiveAttack(StormfrayRules::EAttack Attack, const FVector& Direction);
 
 	void ResetDummy();
 
-	const EmberfrostRules::FTargetState& GetState() const { return State; }
+	const StormfrayRules::FTargetState& GetState() const { return State; }
 
 	// Where the HUD draws this dummy's health bar and status.
 	FVector GetLabelLocation() const;
@@ -37,7 +37,7 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	EmberfrostRules::FTargetState State;
+	StormfrayRules::FTargetState State;
 
 	// Horizontal direction the dummy leans when hit and falls when knocked down.
 	FVector LeanDirection = FVector::ForwardVector;
@@ -82,7 +82,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> WoodMaterial;
 
-	void OnStateEvent(EmberfrostRules::ETargetEvent Event);
+	void OnStateEvent(StormfrayRules::ETargetEvent Event);
 	void UpdateBlocking();
 	void UpdatePose(float DeltaSeconds);
 	void UpdateColors(float DeltaSeconds);

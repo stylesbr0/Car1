@@ -2,15 +2,15 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
-#include "EmberfrostHUD.generated.h"
+#include "StormfrayHUD.generated.h"
 
-class AEmberfrostCharacter;
-class AEmberfrostGameMode;
+class AStormfrayCharacter;
+class AStormfrayGameMode;
 class ATrainingDummy;
 
 // Draws everything directly on the canvas, so no widget assets are needed.
 UCLASS(NotBlueprintable)
-class AEmberfrostHUD : public AHUD
+class AStormfrayHUD : public AHUD
 {
 	GENERATED_BODY()
 
@@ -26,8 +26,8 @@ private:
 	void DrawBar(float X, float Y, float Width, float Height, float Fraction, const FLinearColor& Color);
 
 	void DrawDummyStatus(const ATrainingDummy& Dummy);
-	void DrawTargetsLeft(const AEmberfrostGameMode& GameMode);
-	void DrawCrosshair(const AEmberfrostCharacter& Hero);
-	void DrawAttacks(const AEmberfrostCharacter& Hero);
+	void DrawTargetsLeft(const AStormfrayGameMode& GameMode);
+	void DrawCrosshair(const AStormfrayCharacter& Hero);
+	void DrawAttacks(const AStormfrayCharacter& Hero);
 	void DrawControls();
 };

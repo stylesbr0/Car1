@@ -3,7 +3,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "EmberfrostVisuals.h"
+#include "StormfrayVisuals.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -20,8 +20,8 @@ AEffectBurst::AEffectBurst()
 
 	for (int32 Index = 0; Index < NumFragments; ++Index)
 	{
-		UStaticMeshComponent* Fragment = EmberfrostVisuals::AddPart(*this, GetRootComponent(), FString::Printf(TEXT("Fragment%d"), Index),
-			EEmberfrostShape::Cube, FVector::ZeroVector, FRotator::ZeroRotator, FVector(5.0));
+		UStaticMeshComponent* Fragment = StormfrayVisuals::AddPart(*this, GetRootComponent(), FString::Printf(TEXT("Fragment%d"), Index),
+			EStormfrayShape::Cube, FVector::ZeroVector, FRotator::ZeroRotator, FVector(5.0));
 		Fragment->SetCastShadow(false);
 		Fragments.Add(Fragment);
 	}
@@ -60,17 +60,17 @@ void AEffectBurst::Start(const FVector& Direction, EEffectBurst Kind)
 	switch (Kind)
 	{
 	case EEffectBurst::Strike:
-		First = EmberfrostVisuals::MakeGlow(this, FLinearColor(5.0f, 4.2f, 2.6f));
-		Second = EmberfrostVisuals::MakeSurface(this, FLinearColor(0.6f, 0.43f, 0.18f));
+		First = StormfrayVisuals::MakeGlow(this, FLinearColor(5.0f, 4.2f, 2.6f));
+		Second = StormfrayVisuals::MakeSurface(this, FLinearColor(0.6f, 0.43f, 0.18f));
 		Flash->SetLightColor(FLinearColor(1.0f, 0.85f, 0.6f));
 		FlashCandelas = 25.0f;
 		Lifetime = 0.38f;
 		break;
 
 	case EEffectBurst::Fire:
-		First = EmberfrostVisuals::MakeGlow(this, EmberfrostVisuals::FireGlow);
-		Second = EmberfrostVisuals::MakeGlow(this, EmberfrostVisuals::FlameGlow);
-		Flash->SetLightColor(EmberfrostVisuals::FireLight);
+		First = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::FireGlow);
+		Second = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::FlameGlow);
+		Flash->SetLightColor(StormfrayVisuals::FireLight);
 		FlashCandelas = 110.0f;
 		Speed = 380.0;
 		BaseSize = 11.0;
@@ -78,9 +78,9 @@ void AEffectBurst::Start(const FVector& Direction, EEffectBurst Kind)
 		break;
 
 	case EEffectBurst::Ice:
-		First = EmberfrostVisuals::MakeGlow(this, EmberfrostVisuals::IceGlow * 0.5f);
-		Second = EmberfrostVisuals::MakeSurface(this, FLinearColor(0.6f, 0.88f, 1.0f));
-		Flash->SetLightColor(EmberfrostVisuals::IceLight);
+		First = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::IceGlow * 0.5f);
+		Second = StormfrayVisuals::MakeSurface(this, FLinearColor(0.6f, 0.88f, 1.0f));
+		Flash->SetLightColor(StormfrayVisuals::IceLight);
 		FlashCandelas = 80.0f;
 		Stretch = FVector(0.5, 0.5, 2.2);
 		BaseSize = 8.0;
@@ -88,8 +88,8 @@ void AEffectBurst::Start(const FVector& Direction, EEffectBurst Kind)
 		break;
 
 	case EEffectBurst::Knockdown:
-		First = EmberfrostVisuals::MakeSurface(this, FLinearColor(0.62f, 0.45f, 0.2f));
-		Second = EmberfrostVisuals::MakeSurface(this, FLinearColor(0.35f, 0.24f, 0.1f));
+		First = StormfrayVisuals::MakeSurface(this, FLinearColor(0.62f, 0.45f, 0.2f));
+		Second = StormfrayVisuals::MakeSurface(this, FLinearColor(0.35f, 0.24f, 0.1f));
 		Speed = 420.0;
 		Spread = 1.4;
 		BaseSize = 9.0;
