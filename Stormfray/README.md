@@ -4,7 +4,7 @@ A first-person melee and magic game for Unreal Engine 5.9. This first playable v
 
 Everything is built from C++ using shapes and materials that ship with the engine, so there are no assets to import and nothing to set up in the editor.
 
-> **Status:** this code has not been compiled or played in Unreal yet. It was written and checked on a machine without Unreal, so the first build may turn up errors. See [If the build fails](#if-the-build-fails).
+> **Status:** the first playable version has been compiled and played in Unreal 5.9. The newer on-screen controls have not been checked in Unreal yet. If a build fails, see [If the build fails](#if-the-build-fails).
 
 ## 1. Install what you need
 
