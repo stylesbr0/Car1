@@ -6,7 +6,6 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EffectBurst.h"
-#include "GroundRing.h"
 #include "Kismet/GameplayStatics.h"
 #include "StormfrayCharacter.h"
 #include "StormfrayVisuals.h"
@@ -190,11 +189,6 @@ bool AMagicBolt::Advance(const FVector& Start, const FVector& End)
 	}
 	else
 	{
-		if (AGroundRing* Landing = AGroundRing::Spawn(GetWorld(), ImpactPoint, FrostRadius, StormfrayVisuals::IceGlow))
-		{
-			Landing->SetLifeSeconds(0.7f);
-		}
-
 		TArray<AActor*> Found;
 		UGameplayStatics::GetAllActorsOfClass(this, ATrainingDummy::StaticClass(), Found);
 		for (AActor* Actor : Found)

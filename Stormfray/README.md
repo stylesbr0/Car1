@@ -73,8 +73,8 @@ Hold strike, fire or thunder to repeat it. Frost does not repeat while held.
 
 - **Strike** does the most damage, but only at arm's length.
 - **Fire** is a fast bolt from the hand and keeps burning the target for 4 seconds.
-- **Frost** is armed first. A circle on the ground shows where it will freeze. The next left click sends a slow frost bolt there, and every standing dummy inside that circle freezes for 4 seconds. The circle appears again where it lands. Press the frost key again to cancel.
-- **Thunder** falls from the sky onto the aimed spot. Its circle is on the ground while you aim, and again when it strikes. Every standing dummy inside that circle takes damage and is stunned for less than a second. Thunder's circle is much wider than frost's. Its cooldown sits between fire and frost.
+- **Frost** is armed first. While it waits for the click, a circle on the ground shows where it will freeze. The next left click sends a slow frost bolt there, and every standing dummy inside that circle freezes for 4 seconds. The circle goes away when frost is placed or cancelled. Press the frost key again to cancel.
+- **Thunder** falls from the sky onto the aimed spot. Its circle shows only while E is held, and for the moment of the strike. Of the standing dummies inside that circle, the closest three take damage and are stunned for less than a second. Thunder's circle is wider than frost's, and smaller than it used to be. Its cooldown sits between fire and frost.
 - Fire thaws a frozen target, and ice puts out a burning one.
 - Targets get back up 6 seconds after they fall.
 

@@ -101,6 +101,8 @@ private:
 	StormfrayRules::FFrostArm FrostArm;
 	StormfrayRules::EAttack LastSpell = StormfrayRules::EAttack::Fire;
 	bool bPlaceFrost = false;
+	bool bThunderHeld = false;
+	float ThunderCircleSeconds = 0.0f;
 
 	// Seconds since each arm last attacked; large when idle.
 	float StrikeTime = 100.0f;
@@ -129,7 +131,7 @@ private:
 	void CastFire();
 	void PlaceFrost();
 	void CastThunder();
-	void UpdateAimRings();
+	void UpdateAimRings(float DeltaSeconds);
 
 	UPROPERTY(Transient)
 	TObjectPtr<AGroundRing> ThunderAimRing;

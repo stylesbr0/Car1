@@ -318,6 +318,7 @@ void AStormfrayCharacter::OnIcePressed()
 void AStormfrayCharacter::OnThunderHeld()
 {
 	AttackTimers.NotifyHeld(EAttack::Thunder);
+	bThunderHeld = true;
 }
 
 void AStormfrayCharacter::OnReset()
@@ -357,7 +358,7 @@ void AStormfrayCharacter::Tick(float DeltaSeconds)
 	{
 		CastThunder();
 	}
-	UpdateAimRings();
+	UpdateAimRings(DeltaSeconds);
 
 	if (bStrikePending && StrikeTime >= StrikeContactSeconds)
 	{
@@ -467,15 +468,14 @@ void AStormfrayCharacter::CastThunder()
 	const FVector Sky = StrikePoint + FVector(0.0, 0.0, 1600.0);
 	ALightningArc::Spawn(GetWorld(), Sky, StrikePoint);
 	AEffectBurst::Spawn(GetWorld(), StrikePoint, FVector::UpVector, EEffectBurst::Thunder);
-	if (AGroundRing* StrikeRing = AGroundRing::Spawn(GetWorld(), StrikePoint, ThunderRadius, StormfrayVisuals::ThunderGlow))
-	{
-		StrikeRing->SetLifeSeconds(0.45f);
-	}
+	// Keep the circle up for the strike itself, then hide it. Nothing is left behind.
+	ThunderCircleSeconds = 0.18f;
 
 	bool bHitAnyone = false;
 	bool bKnockedDown = false;
 	TArray<AActor*> Found;
 	UGameplayStatics::GetAllActorsOfClass(this, ATrainingDummy::StaticClass(), Found);
+	TArray<ATrainingDummy*> Inside;
 	for (AActor* Actor : Found)
 	{
 		ATrainingDummy* Dummy = Cast<ATrainingDummy>(Actor);
@@ -483,11 +483,21 @@ void AStormfrayCharacter::CastThunder()
 		{
 			continue;
 		}
-		if (FVector::Dist(Dummy->GetActorLocation(), StrikePoint) > ThunderRadius)
+		if (FVector::Dist(Dummy->GetActorLocation(), StrikePoint) <= ThunderRadius)
 		{
-			continue;
+			Inside.Add(Dummy);
 		}
+	}
+	Inside.Sort([StrikePoint](const ATrainingDummy& A, const ATrainingDummy& B)
+	{
+		return FVector::DistSquared(A.GetActorLocation(), StrikePoint)
+			< FVector::DistSquared(B.GetActorLocation(), StrikePoint);
+	});
 
+	const int32 Hits = FMath::Min(Inside.Num(), ThunderMaxTargets);
+	for (int32 Index = 0; Index < Hits; ++Index)
+	{
+		ATrainingDummy* Dummy = Inside[Index];
 		const FVector Away = (Dummy->GetActorLocation() - StrikePoint).GetSafeNormal();
 		bKnockedDown = Dummy->ReceiveAttack(EAttack::Thunder, Away.IsNearlyZero() ? Direction : Away) || bKnockedDown;
 		bHitAnyone = true;
@@ -499,8 +509,13 @@ void AStormfrayCharacter::CastThunder()
 	}
 }
 
-void AStormfrayCharacter::UpdateAimRings()
+void AStormfrayCharacter::UpdateAimRings(float DeltaSeconds)
 {
+	ThunderCircleSeconds = FMath::Max(0.0f, ThunderCircleSeconds - DeltaSeconds);
+	const bool bShowThunder = bThunderHeld || ThunderCircleSeconds > 0.0f;
+	const bool bShowFrost = FrostArm.bArmed;
+	bThunderHeld = false;
+
 	const FVector Eye = Camera->GetComponentLocation();
 	const FVector Direction = GetControlRotation().Vector();
 	constexpr double AimRange = 6000.0;
@@ -508,31 +523,29 @@ void AStormfrayCharacter::UpdateAimRings()
 	FHitResult Hit;
 	const FCollisionQueryParams Query(FName(TEXT("AimRing")), false, this);
 	const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * AimRange, ECC_Visibility, Query);
-	if (!bHit)
+	const FVector Point = bHit ? FVector(Hit.ImpactPoint) : FVector::ZeroVector;
+
+	if (!bHit || !bShowThunder)
 	{
 		if (ThunderAimRing)
 		{
 			ThunderAimRing->SetRingVisible(false);
 		}
-		if (FrostAimRing)
+	}
+	else
+	{
+		if (!ThunderAimRing)
 		{
-			FrostAimRing->SetRingVisible(false);
+			ThunderAimRing = AGroundRing::Spawn(GetWorld(), Point, ThunderRadius, StormfrayVisuals::ThunderGlow);
 		}
-		return;
+		if (ThunderAimRing)
+		{
+			ThunderAimRing->SetRingVisible(true);
+			ThunderAimRing->Place(Point, ThunderRadius);
+		}
 	}
 
-	const FVector Point(Hit.ImpactPoint);
-	if (!ThunderAimRing)
-	{
-		ThunderAimRing = AGroundRing::Spawn(GetWorld(), Point, ThunderRadius, StormfrayVisuals::ThunderGlow * 0.55f);
-	}
-	if (ThunderAimRing)
-	{
-		ThunderAimRing->SetRingVisible(true);
-		ThunderAimRing->Place(Point, ThunderRadius);
-	}
-
-	if (!FrostArm.bArmed)
+	if (!bHit || !bShowFrost)
 	{
 		if (FrostAimRing)
 		{
@@ -543,7 +556,7 @@ void AStormfrayCharacter::UpdateAimRings()
 
 	if (!FrostAimRing)
 	{
-		FrostAimRing = AGroundRing::Spawn(GetWorld(), Point, FrostRadius, StormfrayVisuals::IceGlow * 0.55f);
+		FrostAimRing = AGroundRing::Spawn(GetWorld(), Point, FrostRadius, StormfrayVisuals::IceGlow);
 	}
 	if (FrostAimRing)
 	{

@@ -30,8 +30,11 @@ namespace StormfrayRules
 	// gap to the next dummy, about 660 cm.
 	constexpr float FrostRadius = 280.0f;
 
-	// Thunder's circle is clearly wider than frost's, and wide enough to catch a neighbour.
-	constexpr float ThunderRadius = 900.0f;
+	// Smaller than the old 900 cm circle, and still clearly wider than frost's 280 cm.
+	constexpr float ThunderRadius = 480.0f;
+
+	// Of the standing dummies inside the circle, only the closest ones are hit.
+	constexpr int ThunderMaxTargets = 3;
 
 	constexpr float DownSeconds = 6.0f;
 
