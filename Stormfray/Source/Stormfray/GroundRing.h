@@ -6,7 +6,7 @@
 
 class UStaticMeshComponent;
 
-// A circle of small markers on the ground. Used to show thunder's radius.
+// A circle of small markers on the ground, with an optional glow filling the inside.
 UCLASS(NotBlueprintable)
 class AGroundRing : public AActor
 {
@@ -19,6 +19,8 @@ public:
 
 	void Place(const FVector& Center, float Radius);
 	void SetRingVisible(bool bVisible);
+	void SetFillVisible(bool bVisible);
+	void SetFillPulse(float Pulse);
 
 	// A strike marker removes itself after a short time.
 	void SetLifeSeconds(float Seconds);
@@ -28,6 +30,9 @@ public:
 private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Marks;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Fill;
 
 	float Age = 0.0f;
 	float LifeSeconds = 0.0f;

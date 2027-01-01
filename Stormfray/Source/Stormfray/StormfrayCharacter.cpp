@@ -266,7 +266,8 @@ void AStormfrayCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	Input->BindAction(FireAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnFireHeld);
 	// Frost arms on the press. Holding the key must not arm and cancel in the same hold.
 	Input->BindAction(IceAction, ETriggerEvent::Started, this, &AStormfrayCharacter::OnIcePressed);
-	Input->BindAction(ThunderAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnThunderHeld);
+	// Thunder places on the press. The strike comes after the warning, so holding must not place again.
+	Input->BindAction(ThunderAction, ETriggerEvent::Started, this, &AStormfrayCharacter::OnThunderHeld);
 	Input->BindAction(ResetAction, ETriggerEvent::Started, this, &AStormfrayCharacter::OnReset);
 }
 
@@ -354,10 +355,11 @@ void AStormfrayCharacter::Tick(float DeltaSeconds)
 			PlaceFrost();
 		}
 	}
-	if (AttackTimers.TryStart(EAttack::Thunder))
+	if (!bThunderWarning && AttackTimers.TryStart(EAttack::Thunder))
 	{
-		CastThunder();
+		PlaceThunder();
 	}
+	UpdateThunderWarning(DeltaSeconds);
 	UpdateAimRings(DeltaSeconds);
 
 	if (bStrikePending && StrikeTime >= StrikeContactSeconds)
@@ -448,28 +450,53 @@ void AStormfrayCharacter::PlaceFrost()
 	AMagicBolt::ThrowAt(*this, EAttack::Ice, Start, Target);
 }
 
-void AStormfrayCharacter::CastThunder()
+void AStormfrayCharacter::PlaceThunder()
 {
-	ViewKick = FMath::Max(ViewKick, 2.2f);
-
 	const FVector Eye = Camera->GetComponentLocation();
 	const FVector Direction = GetControlRotation().Vector();
 	constexpr double ThunderRange = 6000.0;
 
 	FHitResult Hit;
 	const FCollisionQueryParams Query(FName(TEXT("Thunder")), false, this);
-	FVector StrikePoint = Eye + Direction * ThunderRange;
-	if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, StrikePoint, ECC_Visibility, Query))
+	ThunderPlace = Eye + Direction * ThunderRange;
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, ThunderPlace, ECC_Visibility, Query))
 	{
-		StrikePoint = FVector(Hit.ImpactPoint);
+		ThunderPlace = FVector(Hit.ImpactPoint);
 	}
 
-	// The bolt falls from the sky onto the aimed spot.
+	bThunderWarning = true;
+	ThunderWarningLeft = ThunderWarningSeconds;
+}
+
+void AStormfrayCharacter::UpdateThunderWarning(float DeltaSeconds)
+{
+	if (!bThunderWarning)
+	{
+		return;
+	}
+
+	ThunderWarningLeft -= DeltaSeconds;
+	if (ThunderWarningLeft > 0.0f)
+	{
+		return;
+	}
+
+	bThunderWarning = false;
+	ThunderWarningLeft = 0.0f;
+	StrikeThunder();
+}
+
+void AStormfrayCharacter::StrikeThunder()
+{
+	ViewKick = FMath::Max(ViewKick, 2.2f);
+
+	const FVector StrikePoint = ThunderPlace;
+	const FVector Direction = GetControlRotation().Vector();
+
+	// The bolt falls from the sky onto the spot that was placed.
 	const FVector Sky = StrikePoint + FVector(0.0, 0.0, 1600.0);
 	ALightningArc::Spawn(GetWorld(), Sky, StrikePoint);
 	AEffectBurst::Spawn(GetWorld(), StrikePoint, FVector::UpVector, EEffectBurst::Thunder);
-	// Keep the circle up for the strike itself, then hide it. Nothing is left behind.
-	ThunderCircleSeconds = 0.18f;
 
 	bool bHitAnyone = false;
 	bool bKnockedDown = false;
@@ -503,8 +530,7 @@ void AStormfrayCharacter::CastThunder()
 
 void AStormfrayCharacter::UpdateAimRings(float DeltaSeconds)
 {
-	ThunderCircleSeconds = FMath::Max(0.0f, ThunderCircleSeconds - DeltaSeconds);
-	const bool bShowThunder = bThunderHeld || ThunderCircleSeconds > 0.0f;
+	const bool bShowThunder = bThunderWarning;
 	const bool bShowFrost = FrostArm.bArmed;
 	bThunderHeld = false;
 
@@ -517,7 +543,8 @@ void AStormfrayCharacter::UpdateAimRings(float DeltaSeconds)
 	const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * AimRange, ECC_Visibility, Query);
 	const FVector Point = bHit ? FVector(Hit.ImpactPoint) : FVector::ZeroVector;
 
-	if (!bHit || !bShowThunder)
+	// During the warning the circle stays on the placed spot, even if the player looks away.
+	if (!bShowThunder)
 	{
 		if (ThunderAimRing)
 		{
@@ -528,12 +555,14 @@ void AStormfrayCharacter::UpdateAimRings(float DeltaSeconds)
 	{
 		if (!ThunderAimRing)
 		{
-			ThunderAimRing = AGroundRing::Spawn(GetWorld(), Point, ThunderRadius, StormfrayVisuals::ThunderGlow);
+			ThunderAimRing = AGroundRing::Spawn(GetWorld(), ThunderPlace, ThunderRadius, StormfrayVisuals::ThunderGlow);
 		}
 		if (ThunderAimRing)
 		{
 			ThunderAimRing->SetRingVisible(true);
-			ThunderAimRing->Place(Point, ThunderRadius);
+			ThunderAimRing->Place(ThunderPlace, ThunderRadius);
+			ThunderAimRing->SetFillVisible(true);
+			ThunderAimRing->SetFillPulse(0.5f + 0.5f * FMath::Sin(ThunderWarningLeft * 14.0f));
 		}
 	}
 

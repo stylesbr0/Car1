@@ -39,7 +39,12 @@ namespace StormfrayRules
 	constexpr float StrikeCooldownSeconds = 0.42f;
 	constexpr float FireCooldownSeconds = 0.55f;
 	constexpr float IceCooldownSeconds = 1.4f;
-	constexpr float ThunderCooldownSeconds = 0.95f;
+	// A full thunder cast is 6 seconds: 4 seconds of warning on the placed circle, then the strike,
+	// then 2 seconds of recovery before thunder is ready again.
+	constexpr float ThunderWarningSeconds = 4.0f;
+	constexpr float ThunderRecoverySeconds = 2.0f;
+	constexpr float ThunderCastSeconds = ThunderWarningSeconds + ThunderRecoverySeconds;
+	constexpr float ThunderCooldownSeconds = ThunderCastSeconds;
 
 	// Both spells leave the same hand, so each briefly blocks the other.
 	constexpr float CastHandSeconds = 0.25f;

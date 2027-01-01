@@ -102,7 +102,9 @@ private:
 	StormfrayRules::EAttack LastSpell = StormfrayRules::EAttack::Fire;
 	bool bPlaceFrost = false;
 	bool bThunderHeld = false;
-	float ThunderCircleSeconds = 0.0f;
+	bool bThunderWarning = false;
+	float ThunderWarningLeft = 0.0f;
+	FVector ThunderPlace = FVector::ZeroVector;
 
 	// Seconds since each arm last attacked; large when idle.
 	float StrikeTime = 100.0f;
@@ -130,7 +132,9 @@ private:
 	void LandStrike();
 	void CastFire();
 	void PlaceFrost();
-	void CastThunder();
+	void PlaceThunder();
+	void StrikeThunder();
+	void UpdateThunderWarning(float DeltaSeconds);
 	void UpdateAimRings(float DeltaSeconds);
 
 	UPROPERTY(Transient)

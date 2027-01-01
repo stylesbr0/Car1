@@ -122,15 +122,16 @@ static void InputFeel()
 	for (const EAttack Attack : {EAttack::Strike, EAttack::Fire, EAttack::Ice, EAttack::Thunder})
 	{
 		const float Cooldown = FAttackTimers::Cooldown(Attack);
+		const float Window = Cooldown + 1.0f;
 		EXPECT(InputBufferSeconds < Cooldown);
 
 		// One tap is one attack, even a slow tap.
-		EXPECT(CountStarts(Attack, 3.0f, [](float T) { return T < 0.02f; }) == 1);
-		EXPECT(CountStarts(Attack, 3.0f, [=](float T) { return T < Cooldown - 0.05f; }) == 1);
+		EXPECT(CountStarts(Attack, Window, [](float T) { return T < 0.02f; }) == 1);
+		EXPECT(CountStarts(Attack, Window, [=](float T) { return T < Cooldown - 0.05f; }) == 1);
 
 		// A tap slightly early is remembered; a tap far too early is not.
-		EXPECT(CountStarts(Attack, 3.0f, [=](float T) { return T < 0.02f || (T > Cooldown - 0.1f && T < Cooldown - 0.07f); }) == 2);
-		EXPECT(CountStarts(Attack, 3.0f, [=](float T) { return T < 0.02f || (T > 0.06f && T < 0.09f); }) == 1);
+		EXPECT(CountStarts(Attack, Window, [=](float T) { return T < 0.02f || (T > Cooldown - 0.1f && T < Cooldown - 0.07f); }) == 2);
+		EXPECT(CountStarts(Attack, Window, [=](float T) { return T < 0.02f || (T > 0.06f && T < 0.09f); }) == 1);
 
 		// Holding repeats.
 		EXPECT(CountStarts(Attack, Cooldown * 3.5f, [](float) { return true; }) == 4);
@@ -195,10 +196,12 @@ static void StunWearsOff()
 	EXPECT(Near(Target.Health, MaxHealth - ThunderDamage));
 }
 
-static void ThunderCooldownSitsBetweenFireAndIce()
+static void ThunderCastTakesSixSeconds()
 {
-	EXPECT(FAttackTimers::Cooldown(EAttack::Fire) < FAttackTimers::Cooldown(EAttack::Thunder));
-	EXPECT(FAttackTimers::Cooldown(EAttack::Thunder) < FAttackTimers::Cooldown(EAttack::Ice));
+	EXPECT(Near(ThunderWarningSeconds, 4.0f));
+	EXPECT(Near(ThunderRecoverySeconds, 2.0f));
+	EXPECT(Near(ThunderCastSeconds, 6.0f));
+	EXPECT(Near(FAttackTimers::Cooldown(EAttack::Thunder), ThunderCastSeconds));
 	EXPECT(ThunderRadius > FrostRadius);
 	EXPECT(ThunderRadius < 900.0f);
 	// Frost stays inside the gap to the next dummy.
@@ -251,7 +254,7 @@ int main()
 	PlacingFrostStartsItsCooldown();
 	ThunderLeavesFireAndIce();
 	StunWearsOff();
-	ThunderCooldownSitsBetweenFireAndIce();
+	ThunderCastTakesSixSeconds();
 	ThunderDoesNotShareTheCastingHand();
 	SpellsShareAHand();
 

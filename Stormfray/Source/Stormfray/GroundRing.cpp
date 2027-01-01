@@ -28,6 +28,12 @@ AGroundRing::AGroundRing()
 		Mark->SetCastShadow(false);
 		Marks.Add(Mark);
 	}
+
+	Fill = StormfrayVisuals::AddPart(*this, GetRootComponent(), TEXT("Fill"), EStormfrayShape::Cylinder,
+		FVector(0.0, 0.0, 3.0), FRotator::ZeroRotator, FVector(100.0, 100.0, 4.0));
+	Fill->SetMobility(EComponentMobility::Movable);
+	Fill->SetCastShadow(false);
+	Fill->SetVisibility(false);
 }
 
 AGroundRing* AGroundRing::Spawn(UWorld* World, const FVector& Center, float Radius, const FLinearColor& Color)
@@ -50,6 +56,7 @@ AGroundRing* AGroundRing::Spawn(UWorld* World, const FVector& Center, float Radi
 	{
 		Mark->SetMaterial(0, Glow);
 	}
+	Ring->Fill->SetMaterial(0, StormfrayVisuals::MakeGlow(Ring, Color * 0.45f));
 	Ring->Place(Center, Radius);
 	return Ring;
 }
@@ -57,6 +64,8 @@ AGroundRing* AGroundRing::Spawn(UWorld* World, const FVector& Center, float Radi
 void AGroundRing::Place(const FVector& Center, float Radius)
 {
 	SetActorLocation(Center);
+	// The engine cylinder is 100 cm across, so the fill matches the circle's diameter.
+	Fill->SetRelativeScale3D(FVector(Radius * 2.0, Radius * 2.0, 4.0) / 100.0);
 	for (int32 Index = 0; Index < Marks.Num(); ++Index)
 	{
 		const double Yaw = Index * (360.0 / NumMarks);
@@ -70,6 +79,21 @@ void AGroundRing::Place(const FVector& Center, float Radius)
 void AGroundRing::SetRingVisible(bool bVisible)
 {
 	SetActorHiddenInGame(!bVisible);
+	if (!bVisible)
+	{
+		Fill->SetVisibility(false);
+	}
+}
+
+void AGroundRing::SetFillVisible(bool bVisible)
+{
+	Fill->SetVisibility(bVisible);
+}
+
+void AGroundRing::SetFillPulse(float Pulse)
+{
+	const float Lift = 2.0f + 2.0f * Pulse;
+	Fill->SetRelativeLocation(FVector(0.0, 0.0, Lift));
 }
 
 void AGroundRing::SetLifeSeconds(float Seconds)
