@@ -59,13 +59,13 @@ void ALightningArc::Spawn(UWorld* World, const FVector& Start, const FVector& En
 	const FVector Side = FVector::CrossProduct(Direction, FVector::UpVector).GetSafeNormal();
 	const FVector Lift = FVector::CrossProduct(Side, Direction).GetSafeNormal();
 
-	UMaterialInstanceDynamic* Glow = StormfrayVisuals::MakeGlow(Arc, StormfrayVisuals::ThunderGlow * 1.4f);
+	UMaterialInstanceDynamic* Glow = StormfrayVisuals::MakeGlow(Arc, StormfrayVisuals::ThunderGlow * 0.65f);
 	FVector Previous = Start;
 	for (int32 Index = 0; Index < Arc->Segments.Num(); ++Index)
 	{
 		const float Along = static_cast<float>(Index + 1) / static_cast<float>(NumSegments);
 		const bool bLast = Index + 1 == NumSegments;
-		const double Jitter = bLast ? 0.0 : 42.0;
+		const double Jitter = bLast ? 0.0 : 22.0;
 		const FVector Next = bLast ? End : Start + Delta * Along
 			+ Side * FMath::FRandRange(-Jitter, Jitter)
 			+ Lift * FMath::FRandRange(-Jitter, Jitter);
@@ -76,13 +76,14 @@ void ALightningArc::Spawn(UWorld* World, const FVector& Start, const FVector& En
 		Segment->SetMaterial(0, Glow);
 		Segment->SetWorldLocation(Middle);
 		Segment->SetWorldRotation(Step.Rotation());
-		Segment->SetWorldScale3D(FVector(FMath::Max(Step.Size(), 8.0), 12.0, 12.0) / 100.0);
+		Segment->SetWorldScale3D(FVector(FMath::Max(Step.Size(), 8.0), 4.0, 4.0) / 100.0);
 		Previous = Next;
 	}
 
 	Arc->Flash->SetWorldLocation(End + FVector(0.0, 0.0, 80.0));
 	Arc->Flash->SetLightColor(StormfrayVisuals::ThunderLight);
-	Arc->Flash->SetIntensity(260.0f);
+	Arc->Flash->SetAttenuationRadius(280.0f);
+	Arc->Flash->SetIntensity(28.0f);
 }
 
 void ALightningArc::Tick(float DeltaSeconds)
@@ -97,5 +98,5 @@ void ALightningArc::Tick(float DeltaSeconds)
 	}
 
 	const float Left = 1.0f - Age / Lifetime;
-	Flash->SetIntensity(260.0f * Left * Left);
+	Flash->SetIntensity(28.0f * Left * Left);
 }
