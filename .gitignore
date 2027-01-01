@@ -1,13 +1,13 @@
-# Unreal Engine generated folders
-/Binaries/
-/Build/
-/DerivedDataCache/
-/Intermediate/
-/Saved/
-/Plugins/**/Binaries/
-/Plugins/**/Intermediate/
+# Unreal Engine generated folders, inside the Stormfray project
+/Stormfray/Binaries/
+/Stormfray/Build/
+/Stormfray/DerivedDataCache/
+/Stormfray/Intermediate/
+/Stormfray/Saved/
+/Stormfray/Plugins/**/Binaries/
+/Stormfray/Plugins/**/Intermediate/
 
-# Generated project files (right-click Stormfray.uproject to recreate)
+# Generated project files (right-click Stormfray/Stormfray.uproject to recreate)
 *.sln
 *.slnx
 *.vcxproj
@@ -31,6 +31,6 @@
 Thumbs.db
 
 # Compiled rules test
-/Tests/CombatRulesTests
-/Tests/*.exe
-/Tests/*.obj
+/Stormfray/Tests/CombatRulesTests
+/Stormfray/Tests/*.exe
+/Stormfray/Tests/*.obj
