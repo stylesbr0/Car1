@@ -55,7 +55,7 @@ void AStormfrayHUD::DrawHUD()
 		if (Hero->IsFrostArmed())
 		{
 			DrawLabel(TEXT("FROST ARMED"), Canvas->ClipX / 2.0f, Canvas->ClipY / 2.0f + 28.0f * UnitScale, 22.0f, IceColor, 0.5f);
-			DrawLabel(TEXT("Left click places it    Esc or frost cancels"), Canvas->ClipX / 2.0f, Canvas->ClipY / 2.0f + 54.0f * UnitScale, 16.0f, TextColor, 0.5f);
+			DrawLabel(TEXT("Left click places it    Frost key cancels"), Canvas->ClipX / 2.0f, Canvas->ClipY / 2.0f + 54.0f * UnitScale, 16.0f, TextColor, 0.5f);
 		}
 	}
 	DrawControls();

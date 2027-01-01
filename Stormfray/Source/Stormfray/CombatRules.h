@@ -26,9 +26,12 @@ namespace StormfrayRules
 	constexpr float FreezeSeconds = 4.0f;
 	constexpr float StunSeconds = 0.7f;
 
-	// Thunder hits every standing dummy this close to the impact. The nearest dummies stand about
-	// 660 cm apart, so a strike on one dummy does not also catch its neighbour.
-	constexpr float ThunderRadius = 420.0f;
+	// Frost freezes standing dummies inside this circle. It is wide enough to see, and short of the
+	// gap to the next dummy, about 660 cm.
+	constexpr float FrostRadius = 280.0f;
+
+	// Thunder's circle is clearly wider than frost's, and wide enough to catch a neighbour.
+	constexpr float ThunderRadius = 900.0f;
 
 	constexpr float DownSeconds = 6.0f;
 
@@ -260,7 +263,7 @@ namespace StormfrayRules
 		FSlot Slots[NumAttacks];
 	};
 
-	// Frost is armed by its key, then placed with a click. Pressing the frost key again, or Esc, cancels.
+	// Frost is armed by its key, then placed with a click. Pressing the same frost key again cancels.
 	struct FFrostArm
 	{
 		bool bArmed = false;
@@ -276,8 +279,6 @@ namespace StormfrayRules
 				bArmed = true;
 			}
 		}
-
-		void Cancel() { bArmed = false; }
 
 		// True when a click should place the frost. The arm clears either way.
 		bool Confirm()

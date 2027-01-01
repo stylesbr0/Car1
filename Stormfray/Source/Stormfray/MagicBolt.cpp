@@ -6,6 +6,8 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EffectBurst.h"
+#include "GroundRing.h"
+#include "Kismet/GameplayStatics.h"
 #include "StormfrayCharacter.h"
 #include "StormfrayVisuals.h"
 #include "Engine/HitResult.h"
@@ -173,11 +175,48 @@ bool AMagicBolt::Advance(const FVector& Start, const FVector& End)
 
 	const FVector Direction = Velocity.GetSafeNormal();
 	const FVector ImpactPoint(Hit.ImpactPoint);
-	AEffectBurst::Spawn(GetWorld(), ImpactPoint - Direction * 8.0, -Direction, Spell == EAttack::Fire ? EEffectBurst::Fire : EEffectBurst::Ice);
+	const bool bFire = Spell == EAttack::Fire;
+	AEffectBurst::Spawn(GetWorld(), ImpactPoint - Direction * 8.0, -Direction, bFire ? EEffectBurst::Fire : EEffectBurst::Ice);
 
-	if (ATrainingDummy* Dummy = Cast<ATrainingDummy>(Hit.GetActor()))
+	bool bKnockedDown = false;
+	bool bHitAnyone = false;
+	if (bFire)
 	{
-		const bool bKnockedDown = Dummy->ReceiveAttack(Spell, Direction);
+		if (ATrainingDummy* Dummy = Cast<ATrainingDummy>(Hit.GetActor()))
+		{
+			bKnockedDown = Dummy->ReceiveAttack(Spell, Direction);
+			bHitAnyone = true;
+		}
+	}
+	else
+	{
+		if (AGroundRing* Landing = AGroundRing::Spawn(GetWorld(), ImpactPoint, FrostRadius, StormfrayVisuals::IceGlow))
+		{
+			Landing->SetLifeSeconds(0.7f);
+		}
+
+		TArray<AActor*> Found;
+		UGameplayStatics::GetAllActorsOfClass(this, ATrainingDummy::StaticClass(), Found);
+		for (AActor* Actor : Found)
+		{
+			ATrainingDummy* Dummy = Cast<ATrainingDummy>(Actor);
+			if (!Dummy || Dummy->GetState().IsDown())
+			{
+				continue;
+			}
+			if (FVector::Dist(Dummy->GetActorLocation(), ImpactPoint) > FrostRadius)
+			{
+				continue;
+			}
+
+			const FVector Away = (Dummy->GetActorLocation() - ImpactPoint).GetSafeNormal();
+			bKnockedDown = Dummy->ReceiveAttack(EAttack::Ice, Away.IsNearlyZero() ? Direction : Away) || bKnockedDown;
+			bHitAnyone = true;
+		}
+	}
+
+	if (bHitAnyone)
+	{
 		if (AStormfrayCharacter* Hero = Cast<AStormfrayCharacter>(GetInstigator()))
 		{
 			Hero->NotifyHitLanded(bKnockedDown);

@@ -9,6 +9,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EffectBurst.h"
+#include "GroundRing.h"
 #include "Stormfray.h"
 #include "StormfrayGameMode.h"
 #include "StormfrayVisuals.h"
@@ -193,7 +194,6 @@ void AStormfrayCharacter::BuildInput()
 	IceAction = MakeAction(TEXT("IceAction"), EInputActionValueType::Boolean);
 	ThunderAction = MakeAction(TEXT("ThunderAction"), EInputActionValueType::Boolean);
 	ResetAction = MakeAction(TEXT("ResetAction"), EInputActionValueType::Boolean);
-	CancelAction = MakeAction(TEXT("CancelAction"), EInputActionValueType::Boolean);
 
 	Controls = NewObject<UInputMappingContext>(this, TEXT("Controls"));
 
@@ -225,7 +225,6 @@ void AStormfrayCharacter::BuildInput()
 	Controls->MapKey(IceAction, EKeys::MiddleMouseButton);
 	Controls->MapKey(ThunderAction, EKeys::E);
 	Controls->MapKey(ResetAction, EKeys::R);
-	Controls->MapKey(CancelAction, EKeys::Escape);
 }
 
 void AStormfrayCharacter::NotifyControllerChanged()
@@ -269,7 +268,6 @@ void AStormfrayCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	Input->BindAction(IceAction, ETriggerEvent::Started, this, &AStormfrayCharacter::OnIcePressed);
 	Input->BindAction(ThunderAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnThunderHeld);
 	Input->BindAction(ResetAction, ETriggerEvent::Started, this, &AStormfrayCharacter::OnReset);
-	Input->BindAction(CancelAction, ETriggerEvent::Started, this, &AStormfrayCharacter::OnCancel);
 }
 
 void AStormfrayCharacter::OnMove(const FInputActionValue& Value)
@@ -322,11 +320,6 @@ void AStormfrayCharacter::OnThunderHeld()
 	AttackTimers.NotifyHeld(EAttack::Thunder);
 }
 
-void AStormfrayCharacter::OnCancel()
-{
-	FrostArm.Cancel();
-}
-
 void AStormfrayCharacter::OnReset()
 {
 	if (AStormfrayGameMode* GameMode = GetWorld()->GetAuthGameMode<AStormfrayGameMode>())
@@ -364,6 +357,7 @@ void AStormfrayCharacter::Tick(float DeltaSeconds)
 	{
 		CastThunder();
 	}
+	UpdateAimRings();
 
 	if (bStrikePending && StrikeTime >= StrikeContactSeconds)
 	{
@@ -473,6 +467,10 @@ void AStormfrayCharacter::CastThunder()
 	const FVector Sky = StrikePoint + FVector(0.0, 0.0, 1600.0);
 	ALightningArc::Spawn(GetWorld(), Sky, StrikePoint);
 	AEffectBurst::Spawn(GetWorld(), StrikePoint, FVector::UpVector, EEffectBurst::Thunder);
+	if (AGroundRing* StrikeRing = AGroundRing::Spawn(GetWorld(), StrikePoint, ThunderRadius, StormfrayVisuals::ThunderGlow))
+	{
+		StrikeRing->SetLifeSeconds(0.45f);
+	}
 
 	bool bHitAnyone = false;
 	bool bKnockedDown = false;
@@ -498,6 +496,59 @@ void AStormfrayCharacter::CastThunder()
 	if (bHitAnyone)
 	{
 		NotifyHitLanded(bKnockedDown);
+	}
+}
+
+void AStormfrayCharacter::UpdateAimRings()
+{
+	const FVector Eye = Camera->GetComponentLocation();
+	const FVector Direction = GetControlRotation().Vector();
+	constexpr double AimRange = 6000.0;
+
+	FHitResult Hit;
+	const FCollisionQueryParams Query(FName(TEXT("AimRing")), false, this);
+	const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * AimRange, ECC_Visibility, Query);
+	if (!bHit)
+	{
+		if (ThunderAimRing)
+		{
+			ThunderAimRing->SetRingVisible(false);
+		}
+		if (FrostAimRing)
+		{
+			FrostAimRing->SetRingVisible(false);
+		}
+		return;
+	}
+
+	const FVector Point(Hit.ImpactPoint);
+	if (!ThunderAimRing)
+	{
+		ThunderAimRing = AGroundRing::Spawn(GetWorld(), Point, ThunderRadius, StormfrayVisuals::ThunderGlow * 0.55f);
+	}
+	if (ThunderAimRing)
+	{
+		ThunderAimRing->SetRingVisible(true);
+		ThunderAimRing->Place(Point, ThunderRadius);
+	}
+
+	if (!FrostArm.bArmed)
+	{
+		if (FrostAimRing)
+		{
+			FrostAimRing->SetRingVisible(false);
+		}
+		return;
+	}
+
+	if (!FrostAimRing)
+	{
+		FrostAimRing = AGroundRing::Spawn(GetWorld(), Point, FrostRadius, StormfrayVisuals::IceGlow * 0.55f);
+	}
+	if (FrostAimRing)
+	{
+		FrostAimRing->SetRingVisible(true);
+		FrostAimRing->Place(Point, FrostRadius);
 	}
 }
 

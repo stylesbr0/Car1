@@ -158,10 +158,6 @@ static void FrostArmsPlacesAndCancels()
 	EXPECT(!Frost.bArmed);
 
 	Frost.PressFrost(true);
-	Frost.Cancel();
-	EXPECT(!Frost.bArmed);
-
-	Frost.PressFrost(true);
 	EXPECT(Frost.Confirm());
 	EXPECT(!Frost.bArmed);
 	EXPECT(!Frost.Confirm());
@@ -203,9 +199,10 @@ static void ThunderCooldownSitsBetweenFireAndIce()
 {
 	EXPECT(FAttackTimers::Cooldown(EAttack::Fire) < FAttackTimers::Cooldown(EAttack::Thunder));
 	EXPECT(FAttackTimers::Cooldown(EAttack::Thunder) < FAttackTimers::Cooldown(EAttack::Ice));
-	EXPECT(ThunderRadius > 0.0f);
-	// Close enough to catch a dummy beside the impact, short of the gap to the next dummy.
-	EXPECT(ThunderRadius < 660.0f);
+	EXPECT(ThunderRadius > FrostRadius * 2.0f);
+	// Frost stays inside the gap to the next dummy. Thunder reaches past it.
+	EXPECT(FrostRadius < 660.0f);
+	EXPECT(ThunderRadius > 660.0f);
 }
 
 static void ThunderDoesNotShareTheCastingHand()

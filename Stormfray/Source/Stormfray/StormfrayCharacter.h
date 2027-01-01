@@ -12,6 +12,7 @@ class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class USceneComponent;
 class UStaticMeshComponent;
+class AGroundRing;
 struct FInputActionValue;
 
 // The hero, seen in first person: the right fist strikes, the left hand casts.
@@ -96,9 +97,6 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> ResetAction;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> CancelAction;
-
 	StormfrayRules::FAttackTimers AttackTimers;
 	StormfrayRules::FFrostArm FrostArm;
 	StormfrayRules::EAttack LastSpell = StormfrayRules::EAttack::Fire;
@@ -124,7 +122,6 @@ private:
 	void OnFireHeld();
 	void OnIcePressed();
 	void OnThunderHeld();
-	void OnCancel();
 	void OnReset();
 
 	void StartStrike();
@@ -132,6 +129,13 @@ private:
 	void CastFire();
 	void PlaceFrost();
 	void CastThunder();
+	void UpdateAimRings();
+
+	UPROPERTY(Transient)
+	TObjectPtr<AGroundRing> ThunderAimRing;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AGroundRing> FrostAimRing;
 
 	void UpdateArms(float DeltaSeconds);
 };
