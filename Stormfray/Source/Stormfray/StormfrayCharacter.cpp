@@ -193,6 +193,7 @@ void AStormfrayCharacter::BuildInput()
 	IceAction = MakeAction(TEXT("IceAction"), EInputActionValueType::Boolean);
 	ThunderAction = MakeAction(TEXT("ThunderAction"), EInputActionValueType::Boolean);
 	ResetAction = MakeAction(TEXT("ResetAction"), EInputActionValueType::Boolean);
+	CancelAction = MakeAction(TEXT("CancelAction"), EInputActionValueType::Boolean);
 
 	Controls = NewObject<UInputMappingContext>(this, TEXT("Controls"));
 
@@ -224,6 +225,7 @@ void AStormfrayCharacter::BuildInput()
 	Controls->MapKey(IceAction, EKeys::MiddleMouseButton);
 	Controls->MapKey(ThunderAction, EKeys::E);
 	Controls->MapKey(ResetAction, EKeys::R);
+	Controls->MapKey(CancelAction, EKeys::Escape);
 }
 
 void AStormfrayCharacter::NotifyControllerChanged()
@@ -263,9 +265,11 @@ void AStormfrayCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
 	Input->BindAction(StrikeAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnStrikeHeld);
 	Input->BindAction(FireAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnFireHeld);
-	Input->BindAction(IceAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnIceHeld);
+	// Frost arms on the press. Holding the key must not arm and cancel in the same hold.
+	Input->BindAction(IceAction, ETriggerEvent::Started, this, &AStormfrayCharacter::OnIcePressed);
 	Input->BindAction(ThunderAction, ETriggerEvent::Triggered, this, &AStormfrayCharacter::OnThunderHeld);
 	Input->BindAction(ResetAction, ETriggerEvent::Started, this, &AStormfrayCharacter::OnReset);
+	Input->BindAction(CancelAction, ETriggerEvent::Started, this, &AStormfrayCharacter::OnCancel);
 }
 
 void AStormfrayCharacter::OnMove(const FInputActionValue& Value)
@@ -294,6 +298,12 @@ void AStormfrayCharacter::OnLook(const FInputActionValue& Value)
 
 void AStormfrayCharacter::OnStrikeHeld()
 {
+	// While frost is armed, the click places it instead of striking.
+	if (FrostArm.bArmed)
+	{
+		bPlaceFrost = true;
+		return;
+	}
 	AttackTimers.NotifyHeld(EAttack::Strike);
 }
 
@@ -302,14 +312,19 @@ void AStormfrayCharacter::OnFireHeld()
 	AttackTimers.NotifyHeld(EAttack::Fire);
 }
 
-void AStormfrayCharacter::OnIceHeld()
+void AStormfrayCharacter::OnIcePressed()
 {
-	AttackTimers.NotifyHeld(EAttack::Ice);
+	FrostArm.PressFrost(AttackTimers.IsReady(EAttack::Ice));
 }
 
 void AStormfrayCharacter::OnThunderHeld()
 {
 	AttackTimers.NotifyHeld(EAttack::Thunder);
+}
+
+void AStormfrayCharacter::OnCancel()
+{
+	FrostArm.Cancel();
 }
 
 void AStormfrayCharacter::OnReset()
@@ -333,11 +348,16 @@ void AStormfrayCharacter::Tick(float DeltaSeconds)
 	{
 		StartStrike();
 	}
-	for (const EAttack Spell : {EAttack::Fire, EAttack::Ice})
+	if (AttackTimers.TryStart(EAttack::Fire))
 	{
-		if (AttackTimers.TryStart(Spell))
+		CastFire();
+	}
+	if (bPlaceFrost)
+	{
+		bPlaceFrost = false;
+		if (FrostArm.Confirm() && AttackTimers.StartNow(EAttack::Ice))
 		{
-			CastSpell(Spell);
+			PlaceFrost();
 		}
 	}
 	if (AttackTimers.TryStart(EAttack::Thunder))
@@ -391,20 +411,46 @@ void AStormfrayCharacter::LandStrike()
 	}
 }
 
-void AStormfrayCharacter::CastSpell(EAttack Spell)
+void AStormfrayCharacter::CastFire()
 {
 	CastTime = 0.0f;
-	LastSpell = Spell;
+	LastSpell = EAttack::Fire;
 	ViewKick = FMath::Max(ViewKick, 1.0f);
 
-	const bool bFire = Spell == EAttack::Fire;
-	StormfrayVisuals::SetColor(PalmMaterial, bFire ? StormfrayVisuals::FireGlow : StormfrayVisuals::IceGlow);
-	PalmLight->SetLightColor(bFire ? StormfrayVisuals::FireLight : StormfrayVisuals::IceLight);
+	StormfrayVisuals::SetColor(PalmMaterial, StormfrayVisuals::FireGlow);
+	PalmLight->SetLightColor(StormfrayVisuals::FireLight);
 
 	const FRotator View = GetControlRotation();
 	const FVector Eye = Camera->GetComponentLocation();
 	const FVector Hand = Eye + View.RotateVector(FVector(62.0, -15.0, -9.0));
-	AMagicBolt::Throw(*this, Spell, Eye, Hand, View.Vector());
+	AMagicBolt::Throw(*this, EAttack::Fire, Eye, Hand, View.Vector());
+}
+
+void AStormfrayCharacter::PlaceFrost()
+{
+	CastTime = 0.0f;
+	LastSpell = EAttack::Ice;
+	ViewKick = FMath::Max(ViewKick, 1.0f);
+
+	StormfrayVisuals::SetColor(PalmMaterial, StormfrayVisuals::IceGlow);
+	PalmLight->SetLightColor(StormfrayVisuals::IceLight);
+
+	const FRotator View = GetControlRotation();
+	const FVector Eye = Camera->GetComponentLocation();
+	const FVector Direction = View.Vector();
+	constexpr double FrostRange = 6000.0;
+
+	FHitResult Hit;
+	const FCollisionQueryParams Query(FName(TEXT("FrostAim")), false, this);
+	FVector Target = Eye + Direction * FrostRange;
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Target, ECC_Visibility, Query))
+	{
+		Target = FVector(Hit.ImpactPoint);
+	}
+
+	// Start a little ahead of the view so the frost does not leave the hand.
+	const FVector Start = Eye + Direction * 90.0;
+	AMagicBolt::ThrowAt(*this, EAttack::Ice, Start, Target);
 }
 
 void AStormfrayCharacter::CastThunder()
@@ -413,63 +459,46 @@ void AStormfrayCharacter::CastThunder()
 
 	const FVector Eye = Camera->GetComponentLocation();
 	const FVector Direction = GetControlRotation().Vector();
-	const FVector Hand = Eye + GetControlRotation().RotateVector(FVector(62.0, -15.0, -9.0));
 	constexpr double ThunderRange = 6000.0;
 
 	FHitResult Hit;
 	const FCollisionQueryParams Query(FName(TEXT("Thunder")), false, this);
-	ATrainingDummy* Aimed = nullptr;
 	FVector StrikePoint = Eye + Direction * ThunderRange;
-	if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * ThunderRange, ECC_Visibility, Query))
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, StrikePoint, ECC_Visibility, Query))
 	{
 		StrikePoint = FVector(Hit.ImpactPoint);
-		Aimed = Cast<ATrainingDummy>(Hit.GetActor());
 	}
 
-	ALightningArc::Spawn(GetWorld(), Hand, StrikePoint);
-	AEffectBurst::Spawn(GetWorld(), StrikePoint, -Direction, EEffectBurst::Thunder);
+	// The bolt falls from the sky onto the aimed spot.
+	const FVector Sky = StrikePoint + FVector(0.0, 0.0, 1600.0);
+	ALightningArc::Spawn(GetWorld(), Sky, StrikePoint);
+	AEffectBurst::Spawn(GetWorld(), StrikePoint, FVector::UpVector, EEffectBurst::Thunder);
 
-	if (!Aimed || Aimed->GetState().IsDown())
-	{
-		return;
-	}
-
-	bool bKnockedDown = Aimed->ReceiveAttack(EAttack::Thunder, Direction);
-
-	// Chain to the nearest standing dummies around the one that was hit.
+	bool bHitAnyone = false;
+	bool bKnockedDown = false;
 	TArray<AActor*> Found;
 	UGameplayStatics::GetAllActorsOfClass(this, ATrainingDummy::StaticClass(), Found);
-	TArray<ATrainingDummy*> Nearby;
 	for (AActor* Actor : Found)
 	{
-		ATrainingDummy* Other = Cast<ATrainingDummy>(Actor);
-		if (!Other || Other == Aimed || Other->GetState().IsDown())
+		ATrainingDummy* Dummy = Cast<ATrainingDummy>(Actor);
+		if (!Dummy || Dummy->GetState().IsDown())
 		{
 			continue;
 		}
-		if (FVector::Dist(Other->GetActorLocation(), Aimed->GetActorLocation()) <= ThunderChainRange)
+		if (FVector::Dist(Dummy->GetActorLocation(), StrikePoint) > ThunderRadius)
 		{
-			Nearby.Add(Other);
+			continue;
 		}
-	}
-	Nearby.Sort([Aimed](const ATrainingDummy& A, const ATrainingDummy& B)
-	{
-		return FVector::DistSquared(A.GetActorLocation(), Aimed->GetActorLocation())
-			< FVector::DistSquared(B.GetActorLocation(), Aimed->GetActorLocation());
-	});
 
-	const int32 Chains = FMath::Min(Nearby.Num(), ThunderMaxChains);
-	for (int32 Index = 0; Index < Chains; ++Index)
-	{
-		ATrainingDummy* Other = Nearby[Index];
-		const FVector From = Aimed->GetActorLocation() + FVector(0.0, 0.0, 120.0);
-		const FVector To = Other->GetActorLocation() + FVector(0.0, 0.0, 120.0);
-		ALightningArc::Spawn(GetWorld(), From, To);
-		AEffectBurst::Spawn(GetWorld(), To, (To - From).GetSafeNormal(), EEffectBurst::Thunder);
-		bKnockedDown = Other->ReceiveThunderChain(To - From) || bKnockedDown;
+		const FVector Away = (Dummy->GetActorLocation() - StrikePoint).GetSafeNormal();
+		bKnockedDown = Dummy->ReceiveAttack(EAttack::Thunder, Away.IsNearlyZero() ? Direction : Away) || bKnockedDown;
+		bHitAnyone = true;
 	}
 
-	NotifyHitLanded(bKnockedDown);
+	if (bHitAnyone)
+	{
+		NotifyHitLanded(bKnockedDown);
+	}
 }
 
 void AStormfrayCharacter::NotifyHitLanded(bool bKnockedDown)

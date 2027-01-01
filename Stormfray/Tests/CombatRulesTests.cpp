@@ -137,19 +137,42 @@ static void InputFeel()
 	}
 }
 
-static void ThunderStunsAndChainsForLess()
+static void ThunderStunsAndDamages()
 {
-	FTargetState Aimed;
-	Aimed.ApplyAttack(EAttack::Thunder);
-	EXPECT(Aimed.IsStunned());
-	EXPECT(!Aimed.IsBurning() && !Aimed.IsFrozen());
-	EXPECT(Near(Aimed.Health, MaxHealth - ThunderDamage));
+	FTargetState Target;
+	Target.ApplyAttack(EAttack::Thunder);
+	EXPECT(Target.IsStunned());
+	EXPECT(!Target.IsBurning() && !Target.IsFrozen());
+	EXPECT(Near(Target.Health, MaxHealth - ThunderDamage));
+}
 
-	FTargetState Chained;
-	Chained.ApplyThunder(true);
-	EXPECT(Chained.IsStunned());
-	EXPECT(Near(Chained.Health, MaxHealth - ThunderChainDamage));
-	EXPECT(ThunderChainDamage < ThunderDamage);
+static void FrostArmsPlacesAndCancels()
+{
+	FFrostArm Frost;
+	Frost.PressFrost(false);
+	EXPECT(!Frost.bArmed);
+
+	Frost.PressFrost(true);
+	EXPECT(Frost.bArmed);
+	Frost.PressFrost(true);
+	EXPECT(!Frost.bArmed);
+
+	Frost.PressFrost(true);
+	Frost.Cancel();
+	EXPECT(!Frost.bArmed);
+
+	Frost.PressFrost(true);
+	EXPECT(Frost.Confirm());
+	EXPECT(!Frost.bArmed);
+	EXPECT(!Frost.Confirm());
+}
+
+static void PlacingFrostStartsItsCooldown()
+{
+	FAttackTimers Timers;
+	EXPECT(Timers.StartNow(EAttack::Ice));
+	EXPECT(!Timers.IsReady(EAttack::Ice));
+	EXPECT(!Timers.StartNow(EAttack::Ice));
 }
 
 static void ThunderLeavesFireAndIce()
@@ -180,8 +203,9 @@ static void ThunderCooldownSitsBetweenFireAndIce()
 {
 	EXPECT(FAttackTimers::Cooldown(EAttack::Fire) < FAttackTimers::Cooldown(EAttack::Thunder));
 	EXPECT(FAttackTimers::Cooldown(EAttack::Thunder) < FAttackTimers::Cooldown(EAttack::Ice));
-	EXPECT(ThunderMaxChains == 2);
-	EXPECT(ThunderChainRange > 0.0f);
+	EXPECT(ThunderRadius > 0.0f);
+	// Close enough to catch a dummy beside the impact, short of the gap to the next dummy.
+	EXPECT(ThunderRadius < 660.0f);
 }
 
 static void ThunderDoesNotShareTheCastingHand()
@@ -225,7 +249,9 @@ int main()
 	FreezeWearsOff();
 	DownTargetGetsUpHealed();
 	InputFeel();
-	ThunderStunsAndChainsForLess();
+	ThunderStunsAndDamages();
+	FrostArmsPlacesAndCancels();
+	PlacingFrostStartsItsCooldown();
 	ThunderLeavesFireAndIce();
 	StunWearsOff();
 	ThunderCooldownSitsBetweenFireAndIce();

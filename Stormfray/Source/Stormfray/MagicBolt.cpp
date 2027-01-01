@@ -80,6 +80,25 @@ void AMagicBolt::Throw(APawn& Caster, EAttack InSpell, const FVector& EyeLocatio
 	}
 }
 
+void AMagicBolt::ThrowAt(APawn& Caster, EAttack InSpell, const FVector& Start, const FVector& Target)
+{
+	UWorld* World = Caster.GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const FVector Direction = (Target - Start).GetSafeNormal();
+	FActorSpawnParameters Parameters;
+	Parameters.Owner = &Caster;
+	Parameters.Instigator = &Caster;
+	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AMagicBolt* Bolt = World->SpawnActor<AMagicBolt>(AMagicBolt::StaticClass(), Start, Direction.Rotation(), Parameters))
+	{
+		Bolt->Launch(InSpell, Start, Direction);
+	}
+}
+
 void AMagicBolt::Launch(EAttack InSpell, const FVector& EyeLocation, const FVector& Direction)
 {
 	Spell = InSpell;

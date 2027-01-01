@@ -31,6 +31,7 @@ public:
 	void NotifyHitLanded(bool bKnockedDown);
 
 	const StormfrayRules::FAttackTimers& GetAttackTimers() const { return AttackTimers; }
+	bool IsFrostArmed() const { return FrostArm.bArmed; }
 
 	// 1 at the moment of a hit, fading to 0.
 	float GetHitMarker() const { return HitMarker; }
@@ -95,8 +96,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> ResetAction;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> CancelAction;
+
 	StormfrayRules::FAttackTimers AttackTimers;
+	StormfrayRules::FFrostArm FrostArm;
 	StormfrayRules::EAttack LastSpell = StormfrayRules::EAttack::Fire;
+	bool bPlaceFrost = false;
 
 	// Seconds since each arm last attacked; large when idle.
 	float StrikeTime = 100.0f;
@@ -116,13 +122,15 @@ private:
 	void OnLook(const FInputActionValue& Value);
 	void OnStrikeHeld();
 	void OnFireHeld();
-	void OnIceHeld();
+	void OnIcePressed();
 	void OnThunderHeld();
+	void OnCancel();
 	void OnReset();
 
 	void StartStrike();
 	void LandStrike();
-	void CastSpell(StormfrayRules::EAttack Spell);
+	void CastFire();
+	void PlaceFrost();
 	void CastThunder();
 
 	void UpdateArms(float DeltaSeconds);

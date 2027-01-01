@@ -26,9 +26,6 @@ public:
 	// Direction is the way the attack was travelling. Returns true when this hit knocked the dummy down.
 	bool ReceiveAttack(StormfrayRules::EAttack Attack, const FVector& Direction);
 
-	// A chained thunder hit. Does less damage than the aimed hit, and still stuns.
-	bool ReceiveThunderChain(const FVector& Direction);
-
 	void ResetDummy();
 
 	const StormfrayRules::FTargetState& GetState() const { return State; }

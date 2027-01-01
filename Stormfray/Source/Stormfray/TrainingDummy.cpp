@@ -170,30 +170,6 @@ bool ATrainingDummy::ReceiveAttack(EAttack Attack, const FVector& Direction)
 	return Event == ETargetEvent::KnockedDown;
 }
 
-bool ATrainingDummy::ReceiveThunderChain(const FVector& Direction)
-{
-	if (State.IsDown())
-	{
-		return false;
-	}
-
-	const FVector Flat = Direction.GetSafeNormal2D();
-	if (!Flat.IsNearlyZero())
-	{
-		LeanDirection = Flat;
-	}
-
-	HitFlash = 1.0f;
-	const ETargetEvent Event = State.ApplyThunder(true);
-	if (!State.IsFrozen())
-	{
-		RecoilVelocity = 200.0f;
-	}
-
-	OnStateEvent(Event);
-	return Event == ETargetEvent::KnockedDown;
-}
-
 void ATrainingDummy::ResetDummy()
 {
 	State.Reset();

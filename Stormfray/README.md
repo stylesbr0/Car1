@@ -4,7 +4,7 @@ A first-person melee and magic game for Unreal Engine 5.9. This first playable v
 
 Everything is built from C++ using shapes and materials that ship with the engine, so there are no assets to import and nothing to set up in the editor.
 
-> **Status:** the first playable version has been compiled and played in Unreal 5.9. The newer on-screen controls and the thunder ability have not been compiled or checked in Unreal yet. If a build fails, see [If the build fails](#if-the-build-fails).
+> **Status:** the first playable version has been compiled and played in Unreal 5.9. The newer on-screen controls and the latest frost and thunder casting have not been compiled or checked in Unreal yet. If a build fails, see [If the build fails](#if-the-build-fails).
 
 ## 1. Install what you need
 
@@ -62,17 +62,19 @@ Press **Esc** to stop.
 | Jump | Space |
 | Strike | Left click |
 | Fire bolt | Right click or 1 |
-| Ice bolt | Q, 2 or middle click |
+| Arm frost | Q, 2 or middle click |
+| Place frost | Left click, while frost is armed |
+| Cancel frost | Esc, or the frost key again |
 | Thunder | E |
 | Reset all targets | R |
-| Stop playing | Esc |
+| Stop playing | Esc, when frost is not armed |
 
-Hold an attack to repeat it.
+Hold strike, fire or thunder to repeat it. Frost does not repeat while held.
 
 - **Strike** does the most damage, but only at arm's length.
-- **Fire** is fast and keeps burning the target for 4 seconds.
-- **Ice** is slower and freezes the target for 4 seconds.
-- **Thunder** is an instant strike on the aimed target. It jumps to one or two nearby dummies and stuns them for less than a second. Its cooldown sits between fire and ice.
+- **Fire** is a fast bolt from the hand and keeps burning the target for 4 seconds.
+- **Frost** is armed first. The next left click picks a point or a target, and a slow frost bolt flies there and freezes for 4 seconds.
+- **Thunder** falls from the sky onto the aimed spot. Every standing dummy near the impact takes damage and is stunned for less than a second. Its cooldown sits between fire and frost.
 - Fire thaws a frozen target, and ice puts out a burning one.
 - Targets get back up 6 seconds after they fall.
 

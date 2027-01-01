@@ -20,16 +20,15 @@ namespace StormfrayRules
 	constexpr float FireDamage = 16.0f;
 	constexpr float IceDamage = 10.0f;
 	constexpr float ThunderDamage = 22.0f;
-	constexpr float ThunderChainDamage = 12.0f;
 
 	constexpr float BurnSeconds = 4.0f;
 	constexpr float BurnDamagePerSecond = 9.0f;
 	constexpr float FreezeSeconds = 4.0f;
 	constexpr float StunSeconds = 0.7f;
 
-	// Chain reaches the nearest neighbours in the arena, and never more than two of them.
-	constexpr float ThunderChainRange = 800.0f;
-	constexpr int ThunderMaxChains = 2;
+	// Thunder hits every standing dummy this close to the impact. The nearest dummies stand about
+	// 660 cm apart, so a strike on one dummy does not also catch its neighbour.
+	constexpr float ThunderRadius = 420.0f;
 
 	constexpr float DownSeconds = 6.0f;
 
@@ -92,15 +91,15 @@ namespace StormfrayRules
 				return Damage(IceDamage);
 
 			case EAttack::Thunder:
-				return ApplyThunder(false);
+				return ApplyThunder();
 			}
 
 			return ETargetEvent::None;
 		}
 
-		// The aimed dummy takes the full hit. A chained dummy takes less. Both are stunned briefly.
+		// Every standing dummy in the blast takes the same hit and a short stun.
 		// Thunder leaves burning and frozen in place.
-		ETargetEvent ApplyThunder(bool bChain)
+		ETargetEvent ApplyThunder()
 		{
 			if (IsDown())
 			{
@@ -108,7 +107,7 @@ namespace StormfrayRules
 			}
 
 			StunRemaining = StunSeconds;
-			return Damage(bChain ? ThunderChainDamage : ThunderDamage);
+			return Damage(ThunderDamage);
 		}
 
 		ETargetEvent Advance(float Seconds)
@@ -226,6 +225,19 @@ namespace StormfrayRules
 
 		bool IsReady(EAttack Attack) const { return Slot(Attack).CooldownRemaining <= 0.0f; }
 
+		// Starts the cooldown without waiting for a buffered press. Used when frost is placed with a click.
+		bool StartNow(EAttack Attack)
+		{
+			if (!IsReady(Attack))
+			{
+				return false;
+			}
+			Slot(Attack).CooldownRemaining = Cooldown(Attack);
+			Slot(Attack).BufferRemaining = 0.0f;
+			Slot(Attack).bWanted = false;
+			return true;
+		}
+
 		// 0 just after use, 1 when ready.
 		float ReadyFraction(EAttack Attack) const
 		{
@@ -246,5 +258,33 @@ namespace StormfrayRules
 		const FSlot& Slot(EAttack Attack) const { return Slots[static_cast<int>(Attack)]; }
 
 		FSlot Slots[NumAttacks];
+	};
+
+	// Frost is armed by its key, then placed with a click. Pressing the frost key again, or Esc, cancels.
+	struct FFrostArm
+	{
+		bool bArmed = false;
+
+		void PressFrost(bool bReady)
+		{
+			if (bArmed)
+			{
+				bArmed = false;
+			}
+			else if (bReady)
+			{
+				bArmed = true;
+			}
+		}
+
+		void Cancel() { bArmed = false; }
+
+		// True when a click should place the frost. The arm clears either way.
+		bool Confirm()
+		{
+			const bool bPlace = bArmed;
+			bArmed = false;
+			return bPlace;
+		}
 	};
 }

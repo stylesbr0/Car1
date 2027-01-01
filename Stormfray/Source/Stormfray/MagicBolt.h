@@ -23,6 +23,9 @@ public:
 	// point-blank casts hit instead of starting behind the target.
 	static void Throw(APawn& Caster, StormfrayRules::EAttack InSpell, const FVector& EyeLocation, const FVector& HandLocation, const FVector& AimDirection);
 
+	// Frost placed by a click. It starts in front of the view, not in the hand, and flies to Target.
+	static void ThrowAt(APawn& Caster, StormfrayRules::EAttack InSpell, const FVector& Start, const FVector& Target);
+
 	virtual void Tick(float DeltaSeconds) override;
 
 private:

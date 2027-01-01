@@ -52,6 +52,11 @@ void AStormfrayHUD::DrawHUD()
 	{
 		DrawCrosshair(*Hero);
 		DrawAttacks(*Hero);
+		if (Hero->IsFrostArmed())
+		{
+			DrawLabel(TEXT("FROST ARMED"), Canvas->ClipX / 2.0f, Canvas->ClipY / 2.0f + 28.0f * UnitScale, 22.0f, IceColor, 0.5f);
+			DrawLabel(TEXT("Left click places it    Esc or frost cancels"), Canvas->ClipX / 2.0f, Canvas->ClipY / 2.0f + 54.0f * UnitScale, 16.0f, TextColor, 0.5f);
+		}
 	}
 	DrawControls();
 }
@@ -246,7 +251,7 @@ void AStormfrayHUD::DrawAttacks(const AStormfrayCharacter& Hero)
 	const FAttackRow Rows[] = {
 		{EAttack::Strike, TEXT("Strike"), {TEXT("LMB"), nullptr, nullptr}, 1, StrikeColor},
 		{EAttack::Fire, TEXT("Fire"), {TEXT("RMB"), TEXT("1"), nullptr}, 2, FireColor},
-		{EAttack::Ice, TEXT("Ice"), {TEXT("Q"), TEXT("2"), TEXT("MMB")}, 3, IceColor},
+		{EAttack::Ice, TEXT("Frost"), {TEXT("Q"), TEXT("2"), TEXT("MMB")}, 3, IceColor},
 		{EAttack::Thunder, TEXT("Thunder"), {TEXT("E"), nullptr, nullptr}, 1, ThunderColor}};
 
 	const float KeyHeight = 30.0f;
@@ -257,9 +262,10 @@ void AStormfrayHUD::DrawAttacks(const AStormfrayCharacter& Hero)
 	for (const FAttackRow& Row : Rows)
 	{
 		const bool bReady = Hero.GetAttackTimers().IsReady(Row.Attack);
-		FLinearColor Color = bReady ? Row.Color : Row.Color * 0.55f;
-		Color.A = bReady ? 1.0f : 0.8f;
-		const FLinearColor NameColor = bReady ? TextColor : QuietColor;
+		const bool bArmed = Row.Attack == EAttack::Ice && Hero.IsFrostArmed();
+		FLinearColor Color = (bReady || bArmed) ? Row.Color : Row.Color * 0.55f;
+		Color.A = (bReady || bArmed) ? 1.0f : 0.8f;
+		const FLinearColor NameColor = (bReady || bArmed) ? TextColor : QuietColor;
 
 		// Lay the row out from the right edge so the three rows share a right margin.
 		float NameWidth = 0.0f;
@@ -288,7 +294,8 @@ void AStormfrayHUD::DrawAttacks(const AStormfrayCharacter& Hero)
 		}
 		X += 8.0f * UnitScale;
 		DrawLabel(Row.Name, X, KeyY + 4.0f * UnitScale, 22.0f, NameColor);
-		DrawLabel(bReady ? TEXT("Ready") : TEXT("Wait"), Right, KeyY + 6.0f * UnitScale, 16.0f, bReady ? Color : QuietColor, 1.0f);
+		const TCHAR* Status = bArmed ? TEXT("Armed") : bReady ? TEXT("Ready") : TEXT("Wait");
+		DrawLabel(Status, Right, KeyY + 6.0f * UnitScale, 16.0f, (bReady || bArmed) ? Color : QuietColor, 1.0f);
 
 		const float MeterY = KeyY + KeyHeight * UnitScale + 6.0f * UnitScale;
 		DrawMeter(Right - RowWidth, MeterY, RowWidth, 3.0f * UnitScale, Hero.GetAttackTimers().ReadyFraction(Row.Attack), Color);
