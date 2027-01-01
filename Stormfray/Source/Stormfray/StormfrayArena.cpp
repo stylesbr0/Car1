@@ -12,6 +12,7 @@
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
+#include "HAL/PlatformMemory.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Math/RandomStream.h"
@@ -311,9 +312,9 @@ void AStormfrayArena::LoadForestSettings()
 	MaxFoliage = ReadCount(TEXT("MaxFoliage"), 32, 0, 64);
 	MaxImportedInstances = ReadCount(TEXT("MaxImportedInstances"), 20, 0, 32);
 	FoliageCullDistance = ReadCount(TEXT("FoliageCullDistance"), 3200, 800, 8000);
-	MaxLoadedTreeMeshes = ReadCount(TEXT("MaxLoadedTreeMeshes"), 3, 1, 6);
-	MaxLoadedRockMeshes = ReadCount(TEXT("MaxLoadedRockMeshes"), 2, 1, 4);
-	MaxLoadedMeshes = ReadCount(TEXT("MaxLoadedMeshes"), 5, 1, 8);
+	MaxLoadedTreeMeshes = ReadCount(TEXT("MaxLoadedTreeMeshes"), 2, 1, 3);
+	MaxLoadedRockMeshes = ReadCount(TEXT("MaxLoadedRockMeshes"), 1, 1, 2);
+	MaxLoadedMeshes = ReadCount(TEXT("MaxLoadedMeshes"), 3, 1, 3);
 	MaxMeshTriangles = ReadCount(TEXT("MaxMeshTriangles"), 60000, 1000, 200000);
 	MaxTreeSizeCm = ReadCount(TEXT("MaxTreeSizeCm"), 2200, 200, 4000);
 	MaxRockSizeCm = ReadCount(TEXT("MaxRockSizeCm"), 700, 40, 1600);
@@ -409,11 +410,26 @@ void AStormfrayArena::FindFabMeshes()
 				continue;
 			}
 
+			if (!HasSafeMemory())
+			{
+				bMemoryGuardTripped = true;
+				++SkippedMeshes;
+				UE_LOG(LogStormfray, Warning, TEXT("Skipped Fab mesh %s: free memory is below the safe floor."), *Path);
+				continue;
+			}
+
 			UStaticMesh* Mesh = Cast<UStaticMesh>(Asset.GetAsset());
 			if (!Mesh)
 			{
 				++SkippedMeshes;
 				UE_LOG(LogStormfray, Warning, TEXT("Skipped Fab mesh %s: the mesh could not be loaded."), *Path);
+				continue;
+			}
+			if (!HasSafeMemory())
+			{
+				bMemoryGuardTripped = true;
+				++SkippedMeshes;
+				UE_LOG(LogStormfray, Warning, TEXT("Skipped Fab mesh %s: loading it left free memory below the safe floor."), *Path);
 				continue;
 			}
 
@@ -436,8 +452,14 @@ void AStormfrayArena::FindFabMeshes()
 		}
 	};
 
+	LogMemory(TEXT("before Fab loading"));
 	LoadBest(TreeCandidates, TreeScores, FabTreeMeshes, MaxLoadedTreeMeshes, 140.0, false, TEXT("tree"));
 	LoadBest(RockCandidates, RockScores, FabRockMeshes, MaxLoadedRockMeshes, 12.0, true, TEXT("rock"));
+	LogMemory(TEXT("after Fab loading"));
+	if (bMemoryGuardTripped)
+	{
+		UE_LOG(LogStormfray, Warning, TEXT("Memory guard stopped further Fab loading. Missing imported meshes fall back to generated ones."));
+	}
 
 	UE_LOG(LogStormfray, Log, TEXT("Fab scan kept %d tree meshes and %d rock meshes, skipped %d."),
 		FabTreeMeshes.Num(), FabRockMeshes.Num(), SkippedMeshes);
@@ -475,6 +497,23 @@ bool AStormfrayArena::MeshFitsBudget(UStaticMesh* Mesh, const FString& Path, boo
 	return true;
 }
 
+bool AStormfrayArena::HasSafeMemory() const
+{
+	const FPlatformMemoryStats Stats = FPlatformMemory::GetStats();
+	const uint64 Quarter = Stats.TotalPhysical / 4;
+	const uint64 ThreeGb = 3ull * 1024ull * 1024ull * 1024ull;
+	const uint64 Floor = Quarter > ThreeGb ? Quarter : ThreeGb;
+	return Stats.AvailablePhysical >= Floor;
+}
+
+void AStormfrayArena::LogMemory(const TCHAR* When) const
+{
+	const FPlatformMemoryStats Stats = FPlatformMemory::GetStats();
+	const double FreeGb = static_cast<double>(Stats.AvailablePhysical) / (1024.0 * 1024.0 * 1024.0);
+	const double TotalGb = static_cast<double>(Stats.TotalPhysical) / (1024.0 * 1024.0 * 1024.0);
+	UE_LOG(LogStormfray, Log, TEXT("Memory %s: %.2f GB free of %.2f GB."), When, FreeGb, TotalGb);
+}
+
 UHierarchicalInstancedStaticMeshComponent* AStormfrayArena::GetOrCreateInstances(UStaticMesh* Mesh, UMaterialInstanceDynamic* Material,
 	bool bCollision, int32 CullDistance)
 {
@@ -490,6 +529,19 @@ UHierarchicalInstancedStaticMeshComponent* AStormfrayArena::GetOrCreateInstances
 	Hism->SetupAttachment(GetRootComponent());
 	Hism->SetMobility(EComponentMobility::Movable);
 	Hism->SetStaticMesh(Mesh);
+	bool bImported = false;
+	for (UStaticMesh* Tree : FabTreeMeshes)
+	{
+		bImported = bImported || Tree == Mesh;
+	}
+	for (UStaticMesh* Rock : FabRockMeshes)
+	{
+		bImported = bImported || Rock == Mesh;
+	}
+	if (bImported && Mesh->GetNumLODs() > 1)
+	{
+		Hism->SetForcedLodModel(Mesh->GetNumLODs());
+	}
 	if (Material)
 	{
 		Hism->SetMaterial(0, Material);

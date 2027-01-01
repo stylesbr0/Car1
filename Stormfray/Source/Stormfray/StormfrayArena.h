@@ -103,9 +103,10 @@ private:
 	int32 MaxFoliage = 32;
 	int32 MaxImportedInstances = 20;
 	int32 FoliageCullDistance = 3200;
-	int32 MaxLoadedTreeMeshes = 3;
-	int32 MaxLoadedRockMeshes = 2;
-	int32 MaxLoadedMeshes = 5;
+	int32 MaxLoadedTreeMeshes = 2;
+	int32 MaxLoadedRockMeshes = 1;
+	int32 MaxLoadedMeshes = 3;
+	bool bMemoryGuardTripped = false;
 	int32 MaxMeshTriangles = 60000;
 	int32 MaxTreeSizeCm = 2200;
 	int32 MaxRockSizeCm = 700;
@@ -158,6 +159,8 @@ private:
 	void QueueImportedSpawn(UStaticMesh* Mesh, const FVector& Ground, const FRotator& Rotation, const FVector& Scale);
 	void FinishForestLog();
 	bool MeshFitsBudget(UStaticMesh* Mesh, const FString& Path, bool bRock);
+	bool HasSafeMemory() const;
+	void LogMemory(const TCHAR* When) const;
 
 	bool IsClearing(double X, double Y, double Extra) const;
 };

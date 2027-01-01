@@ -109,7 +109,8 @@ The tree packs currently list Unreal Engine 5.1 to 5.6. If Fab or Unreal 5.9 ref
 10. Open **Window > Output Log**. Lines that start with `LogStormfray` list each Fab mesh that was kept, then the spawned tree, rock and foliage counts. If a count is 0, that part of the forest is still the generated one.
 11. The walkable forest is 200 m by 200 m. The dummies stay in a clearing near the middle. Invisible walls stop you at the edge. Distant trees are cheap instances and foliage fades out far away.
 12. If Play is slow, open `Stormfray/Config/DefaultGame.ini` and lower `MaxImportedTrees`, `MaxImportedRocks`, `MaxFoliage` or `MaxImportedInstances` under `[/Script/Stormfray.StormfrayForest]`. Save the file, then press Play again.
-13. Do not copy the Fab folders into git. They stay on your machine.
+13. Before each Fab mesh loads, the game checks free memory. If free memory is under 25% of total RAM, or under 3 GB, whichever is larger, it stops loading more Fab meshes and uses the generated trees or rocks. At most 3 different Fab meshes are loaded, and those use their lowest LOD. The Output Log prints free memory before and after that loading.
+14. Do not copy the Fab folders into git. They stay on your machine.
 
 ## If the build fails
 
