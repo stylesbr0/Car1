@@ -33,6 +33,7 @@ public:
 
 	const StormfrayRules::FAttackTimers& GetAttackTimers() const { return AttackTimers; }
 	bool IsFrostArmed() const { return FrostArm.bArmed; }
+	bool IsThunderArmed() const { return ThunderArm.bArmed; }
 
 	// 1 at the moment of a hit, fading to 0.
 	float GetHitMarker() const { return HitMarker; }
@@ -99,8 +100,10 @@ private:
 
 	StormfrayRules::FAttackTimers AttackTimers;
 	StormfrayRules::FFrostArm FrostArm;
+	StormfrayRules::FThunderArm ThunderArm;
 	StormfrayRules::EAttack LastSpell = StormfrayRules::EAttack::Fire;
 	bool bPlaceFrost = false;
+	bool bPlaceThunder = false;
 	bool bThunderHeld = false;
 	bool bThunderWinding = false;
 	bool bThunderWarning = false;
@@ -133,7 +136,8 @@ private:
 	void LandStrike();
 	void CastFire();
 	void PlaceFrost();
-	void PlaceThunder();
+	bool FindGroundPoint(FVector& OutPoint) const;
+	void PlaceThunder(const FVector& GroundPoint);
 	void StrikeThunder();
 	void UpdateThunderWarning(float DeltaSeconds);
 	void UpdateAimRings(float DeltaSeconds);

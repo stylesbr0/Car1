@@ -296,4 +296,33 @@ namespace StormfrayRules
 			return bPlace;
 		}
 	};
+
+	// Thunder is armed by E, then placed with a click on the ground. Pressing E again cancels before the click.
+	struct FThunderArm
+	{
+		bool bArmed = false;
+
+		void PressThunder(bool bReady)
+		{
+			if (bArmed)
+			{
+				bArmed = false;
+			}
+			else if (bReady)
+			{
+				bArmed = true;
+			}
+		}
+
+		// A click on the ground places it. A click anywhere else leaves it armed.
+		bool TryPlace(bool bGround)
+		{
+			if (!bArmed || !bGround)
+			{
+				return false;
+			}
+			bArmed = false;
+			return true;
+		}
+	};
 }

@@ -297,10 +297,15 @@ void AStormfrayCharacter::OnLook(const FInputActionValue& Value)
 
 void AStormfrayCharacter::OnStrikeHeld()
 {
-	// While frost is armed, the click places it instead of striking.
+	// While a spell is armed, the click places it instead of striking.
 	if (FrostArm.bArmed)
 	{
 		bPlaceFrost = true;
+		return;
+	}
+	if (ThunderArm.bArmed)
+	{
+		bPlaceThunder = true;
 		return;
 	}
 	AttackTimers.NotifyHeld(EAttack::Strike);
@@ -313,13 +318,18 @@ void AStormfrayCharacter::OnFireHeld()
 
 void AStormfrayCharacter::OnIcePressed()
 {
+	ThunderArm.bArmed = false;
 	FrostArm.PressFrost(AttackTimers.IsReady(EAttack::Ice));
 }
 
 void AStormfrayCharacter::OnThunderHeld()
 {
-	AttackTimers.NotifyHeld(EAttack::Thunder);
-	bThunderHeld = true;
+	if (bThunderWinding)
+	{
+		return;
+	}
+	FrostArm.bArmed = false;
+	ThunderArm.PressThunder(AttackTimers.IsReady(EAttack::Thunder));
 }
 
 void AStormfrayCharacter::OnReset()
@@ -355,9 +365,16 @@ void AStormfrayCharacter::Tick(float DeltaSeconds)
 			PlaceFrost();
 		}
 	}
-	if (!bThunderWinding && AttackTimers.TryStart(EAttack::Thunder))
+	if (bPlaceThunder)
 	{
-		PlaceThunder();
+		bPlaceThunder = false;
+		FVector GroundPoint;
+		if (FindGroundPoint(GroundPoint) && ThunderArm.bArmed && AttackTimers.IsReady(EAttack::Thunder))
+		{
+			ThunderArm.TryPlace(true);
+			AttackTimers.StartNow(EAttack::Thunder);
+			PlaceThunder(GroundPoint);
+		}
 	}
 	UpdateThunderWarning(DeltaSeconds);
 	UpdateAimRings(DeltaSeconds);
@@ -450,9 +467,33 @@ void AStormfrayCharacter::PlaceFrost()
 	AMagicBolt::ThrowAt(*this, EAttack::Ice, Start, Target);
 }
 
-void AStormfrayCharacter::PlaceThunder()
+bool AStormfrayCharacter::FindGroundPoint(FVector& OutPoint) const
 {
-	// The first 2 seconds show nothing. The circle is aimed when those 2 seconds end.
+	const FVector Eye = Camera->GetComponentLocation();
+	const FVector Direction = GetControlRotation().Vector();
+	constexpr double ThunderRange = 6000.0;
+
+	FHitResult Hit;
+	const FCollisionQueryParams Query(FName(TEXT("ThunderGround")), false, this);
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * ThunderRange, ECC_Visibility, Query))
+	{
+		return false;
+	}
+
+	// Ground only: an upward face, near the floor, and not a dummy.
+	if (Cast<ATrainingDummy>(Hit.GetActor()) || Hit.ImpactNormal.Z < 0.7 || Hit.ImpactPoint.Z > 25.0)
+	{
+		return false;
+	}
+
+	OutPoint = FVector(Hit.ImpactPoint);
+	return true;
+}
+
+void AStormfrayCharacter::PlaceThunder(const FVector& GroundPoint)
+{
+	// The 6 second wind-up starts at the click. The circle stays on this ground spot.
+	ThunderPlace = GroundPoint;
 	bThunderWinding = true;
 	bThunderWarning = false;
 	ThunderWindupLeft = ThunderWindupSeconds;
@@ -468,17 +509,6 @@ void AStormfrayCharacter::UpdateThunderWarning(float DeltaSeconds)
 	ThunderWindupLeft -= DeltaSeconds;
 	if (!bThunderWarning && ThunderWindupLeft <= ThunderWarningSeconds)
 	{
-		const FVector Eye = Camera->GetComponentLocation();
-		const FVector Direction = GetControlRotation().Vector();
-		constexpr double ThunderRange = 6000.0;
-
-		FHitResult Hit;
-		const FCollisionQueryParams Query(FName(TEXT("Thunder")), false, this);
-		ThunderPlace = Eye + Direction * ThunderRange;
-		if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, ThunderPlace, ECC_Visibility, Query))
-		{
-			ThunderPlace = FVector(Hit.ImpactPoint);
-		}
 		bThunderWarning = true;
 	}
 
@@ -537,7 +567,6 @@ void AStormfrayCharacter::StrikeThunder()
 
 void AStormfrayCharacter::UpdateAimRings(float DeltaSeconds)
 {
-	const bool bShowThunder = bThunderWarning;
 	const bool bShowFrost = FrostArm.bArmed;
 	bThunderHeld = false;
 
@@ -550,8 +579,10 @@ void AStormfrayCharacter::UpdateAimRings(float DeltaSeconds)
 	const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Eye, Eye + Direction * AimRange, ECC_Visibility, Query);
 	const FVector Point = bHit ? FVector(Hit.ImpactPoint) : FVector::ZeroVector;
 
-	// During the warning the circle stays on the placed spot, even if the player looks away.
-	if (!bShowThunder)
+	FVector GroundPoint;
+	const bool bGround = FindGroundPoint(GroundPoint);
+	const bool bPlaced = bThunderWinding;
+	if (!bPlaced && !(ThunderArm.bArmed && bGround))
 	{
 		if (ThunderAimRing)
 		{
@@ -560,16 +591,20 @@ void AStormfrayCharacter::UpdateAimRings(float DeltaSeconds)
 	}
 	else
 	{
+		const FVector CirclePoint = bPlaced ? ThunderPlace : GroundPoint;
 		if (!ThunderAimRing)
 		{
-			ThunderAimRing = AGroundRing::Spawn(GetWorld(), ThunderPlace, ThunderRadius, StormfrayVisuals::ThunderGlow);
+			ThunderAimRing = AGroundRing::Spawn(GetWorld(), CirclePoint, ThunderRadius, StormfrayVisuals::ThunderGlow);
 		}
 		if (ThunderAimRing)
 		{
 			ThunderAimRing->SetRingVisible(true);
-			ThunderAimRing->Place(ThunderPlace, ThunderRadius);
-			ThunderAimRing->SetFillVisible(true);
-			ThunderAimRing->SetFillPulse(0.5f + 0.5f * FMath::Sin(ThunderWindupLeft * 14.0f));
+			ThunderAimRing->Place(CirclePoint, ThunderRadius);
+			ThunderAimRing->SetFillVisible(bThunderWarning);
+			if (bThunderWarning)
+			{
+				ThunderAimRing->SetFillPulse(0.5f + 0.5f * FMath::Sin(ThunderWindupLeft * 14.0f));
+			}
 		}
 	}
 

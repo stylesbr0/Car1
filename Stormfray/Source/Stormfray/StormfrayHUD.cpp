@@ -57,6 +57,11 @@ void AStormfrayHUD::DrawHUD()
 			DrawLabel(TEXT("FROST ARMED"), Canvas->ClipX / 2.0f, Canvas->ClipY / 2.0f + 28.0f * UnitScale, 22.0f, IceColor, 0.5f);
 			DrawLabel(TEXT("Left click places it    Frost key cancels"), Canvas->ClipX / 2.0f, Canvas->ClipY / 2.0f + 54.0f * UnitScale, 16.0f, TextColor, 0.5f);
 		}
+		else if (Hero->IsThunderArmed())
+		{
+			DrawLabel(TEXT("THUNDER ARMED"), Canvas->ClipX / 2.0f, Canvas->ClipY / 2.0f + 28.0f * UnitScale, 22.0f, ThunderColor, 0.5f);
+			DrawLabel(TEXT("Left click the ground    E cancels"), Canvas->ClipX / 2.0f, Canvas->ClipY / 2.0f + 54.0f * UnitScale, 16.0f, TextColor, 0.5f);
+		}
 	}
 	DrawControls();
 }
@@ -262,7 +267,8 @@ void AStormfrayHUD::DrawAttacks(const AStormfrayCharacter& Hero)
 	for (const FAttackRow& Row : Rows)
 	{
 		const bool bReady = Hero.GetAttackTimers().IsReady(Row.Attack);
-		const bool bArmed = Row.Attack == EAttack::Ice && Hero.IsFrostArmed();
+		const bool bArmed = (Row.Attack == EAttack::Ice && Hero.IsFrostArmed())
+			|| (Row.Attack == EAttack::Thunder && Hero.IsThunderArmed());
 		FLinearColor Color = (bReady || bArmed) ? Row.Color : Row.Color * 0.55f;
 		Color.A = (bReady || bArmed) ? 1.0f : 0.8f;
 		const FLinearColor NameColor = (bReady || bArmed) ? TextColor : QuietColor;

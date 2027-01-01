@@ -65,7 +65,9 @@ Press **Esc** to stop.
 | Arm frost | Q, 2 or middle click |
 | Place frost | Left click, while frost is armed |
 | Cancel frost | Q, 2 or middle click again |
-| Thunder | E |
+| Arm thunder | E |
+| Place thunder | Left click the ground, while thunder is armed |
+| Cancel thunder | E again, before the click |
 | Reset all targets | R |
 | Stop playing | Esc |
 
@@ -74,7 +76,7 @@ Hold strike or fire to repeat it. Frost and thunder do not repeat while held.
 - **Strike** does the most damage, but only at arm's length.
 - **Fire** is a fast bolt from the hand and keeps burning the target for 4 seconds.
 - **Frost** is armed first. While it waits for the click, a circle on the ground shows where it will freeze. The next left click sends a slow frost bolt there, and every standing dummy inside that circle freezes for 4 seconds. The circle goes away when frost is placed or cancelled. Press the frost key again to cancel.
-- **Thunder** starts with E. For 2 seconds nothing shows on the ground. Then the circle and the electric glow appear where you are aiming, and stay there. At 6 seconds the lightning strikes every standing dummy inside that circle. The player aims the circle. Its size is what limits how many dummies it can catch. Thunder's circle is wider than frost's, and smaller than it used to be. After the strike, thunder is ready again in 0.4 seconds.
+- **Thunder** is armed with E. Left click places the circle on the ground. A wall, a dummy or anything raised does not count, and that click does nothing. The circle stays where it was placed. For 2 seconds the circle is there without the glow. Then the ground inside it glows. At 6 seconds after the click, the lightning strikes every standing dummy inside. The size of the circle is what limits how many dummies it can catch. Thunder's circle is wider than frost's. After the strike, thunder is ready again in 0.4 seconds. Press E again before the click to cancel.
 - Fire thaws a frozen target, and ice puts out a burning one.
 - Targets get back up 6 seconds after they fall.
 

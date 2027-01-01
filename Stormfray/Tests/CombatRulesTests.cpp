@@ -164,6 +164,24 @@ static void FrostArmsPlacesAndCancels()
 	EXPECT(!Frost.Confirm());
 }
 
+static void ThunderArmsPlacesAndCancels()
+{
+	FThunderArm Thunder;
+	Thunder.PressThunder(false);
+	EXPECT(!Thunder.bArmed);
+
+	Thunder.PressThunder(true);
+	EXPECT(Thunder.bArmed);
+	Thunder.PressThunder(true);
+	EXPECT(!Thunder.bArmed);
+
+	Thunder.PressThunder(true);
+	EXPECT(!Thunder.TryPlace(false));
+	EXPECT(Thunder.bArmed);
+	EXPECT(Thunder.TryPlace(true));
+	EXPECT(!Thunder.bArmed);
+}
+
 static void PlacingFrostStartsItsCooldown()
 {
 	FAttackTimers Timers;
@@ -252,6 +270,7 @@ int main()
 	InputFeel();
 	ThunderStunsAndDamages();
 	FrostArmsPlacesAndCancels();
+	ThunderArmsPlacesAndCancels();
 	PlacingFrostStartsItsCooldown();
 	ThunderLeavesFireAndIce();
 	StunWearsOff();
