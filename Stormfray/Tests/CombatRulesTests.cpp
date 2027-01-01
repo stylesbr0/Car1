@@ -198,10 +198,11 @@ static void StunWearsOff()
 
 static void ThunderCastTakesSixSeconds()
 {
+	EXPECT(Near(ThunderWindupSeconds, 6.0f));
+	EXPECT(Near(ThunderCircleDelaySeconds, 2.0f));
 	EXPECT(Near(ThunderWarningSeconds, 4.0f));
-	EXPECT(Near(ThunderRecoverySeconds, 2.0f));
-	EXPECT(Near(ThunderCastSeconds, 6.0f));
-	EXPECT(Near(FAttackTimers::Cooldown(EAttack::Thunder), ThunderCastSeconds));
+	EXPECT(Near(ThunderRecoverySeconds, 0.4f));
+	EXPECT(Near(FAttackTimers::Cooldown(EAttack::Thunder), ThunderWindupSeconds + ThunderRecoverySeconds));
 	EXPECT(ThunderRadius > FrostRadius);
 	EXPECT(ThunderRadius < 900.0f);
 	// Frost stays inside the gap to the next dummy.

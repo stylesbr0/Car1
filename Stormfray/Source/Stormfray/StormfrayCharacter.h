@@ -102,8 +102,9 @@ private:
 	StormfrayRules::EAttack LastSpell = StormfrayRules::EAttack::Fire;
 	bool bPlaceFrost = false;
 	bool bThunderHeld = false;
+	bool bThunderWinding = false;
 	bool bThunderWarning = false;
-	float ThunderWarningLeft = 0.0f;
+	float ThunderWindupLeft = 0.0f;
 	FVector ThunderPlace = FVector::ZeroVector;
 
 	// Seconds since each arm last attacked; large when idle.

@@ -74,7 +74,7 @@ Hold strike or fire to repeat it. Frost and thunder do not repeat while held.
 - **Strike** does the most damage, but only at arm's length.
 - **Fire** is a fast bolt from the hand and keeps burning the target for 4 seconds.
 - **Frost** is armed first. While it waits for the click, a circle on the ground shows where it will freeze. The next left click sends a slow frost bolt there, and every standing dummy inside that circle freezes for 4 seconds. The circle goes away when frost is placed or cancelled. Press the frost key again to cancel.
-- **Thunder** is placed with E on the aimed spot. The circle stays there, and the ground inside it glows for 4 seconds as a warning. Then the lightning strikes. Every standing dummy inside that circle takes damage and is stunned for less than a second. The player aims the circle. Its size is what limits how many dummies it can catch. Thunder's circle is wider than frost's, and smaller than it used to be. A full cast takes 6 seconds: 4 seconds of warning, then the strike, then 2 seconds before thunder is ready again.
+- **Thunder** starts with E. For 2 seconds nothing shows on the ground. Then the circle and the electric glow appear where you are aiming, and stay there. At 6 seconds the lightning strikes every standing dummy inside that circle. The player aims the circle. Its size is what limits how many dummies it can catch. Thunder's circle is wider than frost's, and smaller than it used to be. After the strike, thunder is ready again in 0.4 seconds.
 - Fire thaws a frozen target, and ice puts out a burning one.
 - Targets get back up 6 seconds after they fall.
 

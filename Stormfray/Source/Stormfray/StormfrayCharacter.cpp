@@ -355,7 +355,7 @@ void AStormfrayCharacter::Tick(float DeltaSeconds)
 			PlaceFrost();
 		}
 	}
-	if (!bThunderWarning && AttackTimers.TryStart(EAttack::Thunder))
+	if (!bThunderWinding && AttackTimers.TryStart(EAttack::Thunder))
 	{
 		PlaceThunder();
 	}
@@ -452,37 +452,44 @@ void AStormfrayCharacter::PlaceFrost()
 
 void AStormfrayCharacter::PlaceThunder()
 {
-	const FVector Eye = Camera->GetComponentLocation();
-	const FVector Direction = GetControlRotation().Vector();
-	constexpr double ThunderRange = 6000.0;
-
-	FHitResult Hit;
-	const FCollisionQueryParams Query(FName(TEXT("Thunder")), false, this);
-	ThunderPlace = Eye + Direction * ThunderRange;
-	if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, ThunderPlace, ECC_Visibility, Query))
-	{
-		ThunderPlace = FVector(Hit.ImpactPoint);
-	}
-
-	bThunderWarning = true;
-	ThunderWarningLeft = ThunderWarningSeconds;
+	// The first 2 seconds show nothing. The circle is aimed when those 2 seconds end.
+	bThunderWinding = true;
+	bThunderWarning = false;
+	ThunderWindupLeft = ThunderWindupSeconds;
 }
 
 void AStormfrayCharacter::UpdateThunderWarning(float DeltaSeconds)
 {
-	if (!bThunderWarning)
+	if (!bThunderWinding)
 	{
 		return;
 	}
 
-	ThunderWarningLeft -= DeltaSeconds;
-	if (ThunderWarningLeft > 0.0f)
+	ThunderWindupLeft -= DeltaSeconds;
+	if (!bThunderWarning && ThunderWindupLeft <= ThunderWarningSeconds)
+	{
+		const FVector Eye = Camera->GetComponentLocation();
+		const FVector Direction = GetControlRotation().Vector();
+		constexpr double ThunderRange = 6000.0;
+
+		FHitResult Hit;
+		const FCollisionQueryParams Query(FName(TEXT("Thunder")), false, this);
+		ThunderPlace = Eye + Direction * ThunderRange;
+		if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, ThunderPlace, ECC_Visibility, Query))
+		{
+			ThunderPlace = FVector(Hit.ImpactPoint);
+		}
+		bThunderWarning = true;
+	}
+
+	if (ThunderWindupLeft > 0.0f)
 	{
 		return;
 	}
 
+	bThunderWinding = false;
 	bThunderWarning = false;
-	ThunderWarningLeft = 0.0f;
+	ThunderWindupLeft = 0.0f;
 	StrikeThunder();
 }
 
@@ -562,7 +569,7 @@ void AStormfrayCharacter::UpdateAimRings(float DeltaSeconds)
 			ThunderAimRing->SetRingVisible(true);
 			ThunderAimRing->Place(ThunderPlace, ThunderRadius);
 			ThunderAimRing->SetFillVisible(true);
-			ThunderAimRing->SetFillPulse(0.5f + 0.5f * FMath::Sin(ThunderWarningLeft * 14.0f));
+			ThunderAimRing->SetFillPulse(0.5f + 0.5f * FMath::Sin(ThunderWindupLeft * 14.0f));
 		}
 	}
 
