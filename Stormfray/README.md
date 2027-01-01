@@ -4,7 +4,7 @@ A first-person melee and magic game for Unreal Engine 5.9. This first playable v
 
 The forest is built from C++ using shapes, materials, sky, fog and clouds that ship with the engine, so the game runs with nothing extra to import. That generated forest is **not** HD. A photoreal forest needs free Epic content that you add yourself. See [Adding a more realistic forest](#adding-a-more-realistic-forest).
 
-> **Status:** the first playable version has been compiled and played in Unreal 5.9. The frost and thunder ground circles, the fire bolt look, the sky lightning, the frost ground shards, the forest clearing, the Fab mesh scan and the forest performance limits have not been compiled or checked in Unreal yet. If a build fails, see [If the build fails](#if-the-build-fails).
+> **Status:** the first playable version has been compiled and played in Unreal 5.9. The frost and thunder ground circles, the fire bolt look, the sky lightning, the frost ground shards, the large forest, the Fab mesh scan and the forest performance limits have not been compiled or checked in Unreal yet. If a build fails, see [If the build fails](#if-the-build-fails).
 
 ## 1. Install what you need
 
@@ -107,8 +107,9 @@ The tree packs currently list Unreal Engine 5.1 to 5.6. If Fab or Unreal 5.9 ref
 8. Optional: search Fab for a free Quixel ground surface such as forest floor or mossy ground. Add it only if the listing is Free.
 9. Press Play. The game scans `Content/EuropeanBeech`, `Content/Megaplant_Library` and any `Content/Nordic_Forest_Rock...` folder. If it finds tree or rock meshes, it uses those. If a pack is missing, it keeps the generated trees or rocks.
 10. Open **Window > Output Log**. Lines that start with `LogStormfray` list each Fab mesh that was kept, then the spawned tree, rock and foliage counts. If a count is 0, that part of the forest is still the generated one.
-11. If Play is slow, open `Stormfray/Config/DefaultGame.ini` and lower `MaxImportedTrees`, `MaxImportedRocks` or `MaxFoliage` under `[/Script/Stormfray.StormfrayForest]`. Save the file, then press Play again.
-12. Do not copy the Fab folders into git. They stay on your machine.
+11. The walkable forest is 200 m by 200 m. The dummies stay in a clearing near the middle. Invisible walls stop you at the edge. Distant trees are cheap instances and foliage fades out far away.
+12. If Play is slow, open `Stormfray/Config/DefaultGame.ini` and lower `MaxImportedTrees`, `MaxImportedRocks`, `MaxFoliage` or `MaxImportedInstances` under `[/Script/Stormfray.StormfrayForest]`. Save the file, then press Play again.
+13. Do not copy the Fab folders into git. They stay on your machine.
 
 ## If the build fails
 

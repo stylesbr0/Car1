@@ -31,11 +31,7 @@
 Thumbs.db
 
 # Fab / Quixel packs stay on the user's machine. Do not commit them.
-/Stormfray/Content/EuropeanBeech/
-/Stormfray/Content/Megaplant_Library/
-/Stormfray/Content/Nordic_Forest_Rock*/
-/Stormfray/Content/Megascans/
-/Stormfray/Content/Fab/
+/Stormfray/Content/
 
 # Compiled rules test
 /Stormfray/Tests/CombatRulesTests
