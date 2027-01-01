@@ -488,16 +488,8 @@ void AStormfrayCharacter::CastThunder()
 			Inside.Add(Dummy);
 		}
 	}
-	Inside.Sort([StrikePoint](const ATrainingDummy& A, const ATrainingDummy& B)
+	for (ATrainingDummy* Dummy : Inside)
 	{
-		return FVector::DistSquared(A.GetActorLocation(), StrikePoint)
-			< FVector::DistSquared(B.GetActorLocation(), StrikePoint);
-	});
-
-	const int32 Hits = FMath::Min(Inside.Num(), ThunderMaxTargets);
-	for (int32 Index = 0; Index < Hits; ++Index)
-	{
-		ATrainingDummy* Dummy = Inside[Index];
 		const FVector Away = (Dummy->GetActorLocation() - StrikePoint).GetSafeNormal();
 		bKnockedDown = Dummy->ReceiveAttack(EAttack::Thunder, Away.IsNearlyZero() ? Direction : Away) || bKnockedDown;
 		bHitAnyone = true;

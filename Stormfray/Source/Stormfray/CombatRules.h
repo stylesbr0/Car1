@@ -31,10 +31,8 @@ namespace StormfrayRules
 	constexpr float FrostRadius = 280.0f;
 
 	// Smaller than the old 900 cm circle, and still clearly wider than frost's 280 cm.
+	// Thunder hits every standing dummy inside the aimed circle. The circle is the only limit.
 	constexpr float ThunderRadius = 480.0f;
-
-	// Of the standing dummies inside the circle, only the closest ones are hit.
-	constexpr int ThunderMaxTargets = 3;
 
 	constexpr float DownSeconds = 6.0f;
 

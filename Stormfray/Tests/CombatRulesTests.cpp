@@ -201,7 +201,6 @@ static void ThunderCooldownSitsBetweenFireAndIce()
 	EXPECT(FAttackTimers::Cooldown(EAttack::Thunder) < FAttackTimers::Cooldown(EAttack::Ice));
 	EXPECT(ThunderRadius > FrostRadius);
 	EXPECT(ThunderRadius < 900.0f);
-	EXPECT(ThunderMaxTargets == 3);
 	// Frost stays inside the gap to the next dummy.
 	EXPECT(FrostRadius < 660.0f);
 }
