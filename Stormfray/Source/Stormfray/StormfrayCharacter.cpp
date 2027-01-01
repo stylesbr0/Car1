@@ -11,6 +11,7 @@
 #include "EffectBurst.h"
 #include "GroundRing.h"
 #include "Stormfray.h"
+#include "StormfrayArena.h"
 #include "StormfrayGameMode.h"
 #include "StormfrayVisuals.h"
 #include "Engine/HitResult.h"
@@ -480,8 +481,9 @@ bool AStormfrayCharacter::FindGroundPoint(FVector& OutPoint) const
 		return false;
 	}
 
-	// Ground only: an upward face, near the floor, and not a dummy.
-	if (Cast<ATrainingDummy>(Hit.GetActor()) || Hit.ImpactNormal.Z < 0.7 || Hit.ImpactPoint.Z > 25.0)
+	// Ground only: an upward face on the forest floor, not a dummy, rock or tree.
+	const double GroundZ = AStormfrayArena::GroundHeight(Hit.ImpactPoint.X, Hit.ImpactPoint.Y);
+	if (Cast<ATrainingDummy>(Hit.GetActor()) || Hit.ImpactNormal.Z < 0.7 || FMath::Abs(Hit.ImpactPoint.Z - GroundZ) > 18.0)
 	{
 		return false;
 	}

@@ -2,26 +2,59 @@
 
 #include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
-#include "Components/PointLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "StormfrayVisuals.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Math/RandomStream.h"
+#include "ProceduralMeshComponent.h"
+#include "StormfrayVisuals.h"
 
 namespace
 {
 	constexpr double HalfArena = 1600.0;
-	constexpr double WallHeight = 440.0;
-	constexpr double WallThickness = 120.0;
-	constexpr double PillarSpot = 1080.0;
-	constexpr double PillarWidth = 150.0;
-	constexpr double PillarHeight = 330.0;
-	constexpr double Mortar = 4.0;
+	constexpr double TerrainHalf = 2800.0;
+	constexpr double WallHeight = 520.0;
+	constexpr double WallThickness = 80.0;
+	constexpr int32 TerrainSteps = 72;
+	constexpr int32 RockRings = 7;
+	constexpr int32 RockSlices = 10;
+
+	double HashNoise(int32 X, int32 Y)
+	{
+		uint32 N = static_cast<uint32>(X) * 374761393u + static_cast<uint32>(Y) * 668265263u;
+		N = (N ^ (N >> 13)) * 1274126177u;
+		return static_cast<double>(N & 0x7fffffffu) / 2147483647.0;
+	}
+
+	double SmoothNoise(double X, double Y)
+	{
+		const int32 X0 = static_cast<int32>(FMath::FloorToInt(X));
+		const int32 Y0 = static_cast<int32>(FMath::FloorToInt(Y));
+		const double Tx = X - X0;
+		const double Ty = Y - Y0;
+		const double Sx = Tx * Tx * (3.0 - 2.0 * Tx);
+		const double Sy = Ty * Ty * (3.0 - 2.0 * Ty);
+		const double A = HashNoise(X0, Y0);
+		const double B = HashNoise(X0 + 1, Y0);
+		const double C = HashNoise(X0, Y0 + 1);
+		const double D = HashNoise(X0 + 1, Y0 + 1);
+		return FMath::Lerp(FMath::Lerp(A, B, Sx), FMath::Lerp(C, D, Sx), Sy);
+	}
+
+	FVector GroundNormal(double X, double Y)
+	{
+		constexpr double Step = 18.0;
+		const double Dx = AStormfrayArena::GroundHeight(X + Step, Y) - AStormfrayArena::GroundHeight(X - Step, Y);
+		const double Dy = AStormfrayArena::GroundHeight(X, Y + Step) - AStormfrayArena::GroundHeight(X, Y - Step);
+		return FVector(-Dx, -Dy, Step * 2.0).GetSafeNormal();
+	}
 }
 
 AStormfrayArena::AStormfrayArena()
@@ -30,19 +63,15 @@ AStormfrayArena::AStormfrayArena()
 
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 
-	CubeMesh = StormfrayVisuals::FindShape(EStormfrayShape::Cube);
-	SphereMesh = StormfrayVisuals::FindShape(EStormfrayShape::Sphere);
-
 	Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
 	Atmosphere->SetupAttachment(GetRootComponent());
 
-	// A low, warm sun leaves the stone dim enough for fire and ice to stand out.
 	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
 	Sun->SetupAttachment(GetRootComponent());
 	Sun->SetMobility(EComponentMobility::Movable);
-	Sun->SetRelativeRotation(FRotator(-32.0, 35.0, 0.0));
-	Sun->SetIntensity(4.0f);
-	Sun->SetLightColor(FLinearColor(1.0f, 0.86f, 0.7f));
+	Sun->SetRelativeRotation(FRotator(-46.0, 38.0, 0.0));
+	Sun->SetIntensity(8.5f);
+	Sun->SetLightColor(FLinearColor(1.0f, 0.94f, 0.82f));
 	Sun->SetAtmosphereSunLight(true);
 
 	SkyLight = CreateDefaultSubobject<USkyLightComponent>(TEXT("SkyLight"));
@@ -50,60 +79,72 @@ AStormfrayArena::AStormfrayArena()
 	SkyLight->SetMobility(EComponentMobility::Movable);
 	SkyLight->bRealTimeCapture = true;
 
-	AddBlocker(TEXT("FloorBlocker"), FVector(0.0, 0.0, -50.0), FVector(HalfArena + WallThickness, HalfArena + WallThickness, 50.0));
+	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Fog"));
+	Fog->SetupAttachment(GetRootComponent());
+	Fog->SetFogDensity(0.018f);
+	Fog->SetFogHeightFalloff(0.22f);
+	Fog->SetFogInscatteringColor(FLinearColor(0.55f, 0.64f, 0.58f));
+	Fog->SetVolumetricFog(true);
 
-	const double WallCenter = HalfArena + WallThickness / 2.0;
-	const FVector WallX(WallThickness / 2.0, HalfArena + WallThickness, WallHeight / 2.0);
-	const FVector WallY(HalfArena + WallThickness, WallThickness / 2.0, WallHeight / 2.0);
-	AddBlocker(TEXT("WallBlockerNorth"), FVector(WallCenter, 0.0, WallHeight / 2.0), WallX);
-	AddBlocker(TEXT("WallBlockerSouth"), FVector(-WallCenter, 0.0, WallHeight / 2.0), WallX);
-	AddBlocker(TEXT("WallBlockerEast"), FVector(0.0, WallCenter, WallHeight / 2.0), WallY);
-	AddBlocker(TEXT("WallBlockerWest"), FVector(0.0, -WallCenter, WallHeight / 2.0), WallY);
+	Clouds = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("Clouds"));
+	Clouds->SetupAttachment(GetRootComponent());
 
-	for (int32 Corner = 0; Corner < 4; ++Corner)
-	{
-		const double X = (Corner & 1) ? PillarSpot : -PillarSpot;
-		const double Y = (Corner & 2) ? PillarSpot : -PillarSpot;
-		AddBlocker(FString::Printf(TEXT("PillarBlocker%d"), Corner), FVector(X, Y, PillarHeight / 2.0),
-			FVector(PillarWidth / 2.0, PillarWidth / 2.0, PillarHeight / 2.0));
+	Terrain = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Terrain"));
+	Terrain->SetupAttachment(GetRootComponent());
+	Terrain->SetMobility(EComponentMobility::Movable);
+	Terrain->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
 
-		UPointLightComponent* Lamp = CreateDefaultSubobject<UPointLightComponent>(FName(*FString::Printf(TEXT("PillarLight%d"), Corner)));
-		Lamp->SetupAttachment(GetRootComponent());
-		Lamp->SetMobility(EComponentMobility::Movable);
-		Lamp->SetRelativeLocation(FVector(X, Y, PillarHeight + 120.0));
-		Lamp->SetIntensityUnits(ELightUnits::Candelas);
-		Lamp->SetIntensity(45.0f);
-		Lamp->SetAttenuationRadius(1100.0f);
-		Lamp->SetCastShadows(false);
-		Lamp->SetLightColor((Corner & 2) ? StormfrayVisuals::IceLight : StormfrayVisuals::FireLight);
-	}
+	CylinderMesh = StormfrayVisuals::FindShape(EStormfrayShape::Cylinder);
+	SphereMesh = StormfrayVisuals::FindShape(EStormfrayShape::Sphere);
+	ConeMesh = StormfrayVisuals::FindShape(EStormfrayShape::Cone);
+
+	BuildBounds();
+	BuildCollisionTerrain();
+}
+
+FVector AStormfrayArena::GetPlayerStart()
+{
+	return FVector(-1150.0, 0.0, GroundHeight(-1150.0, 0.0) + 100.0);
 }
 
 TArray<FVector> AStormfrayArena::GetDummySpots()
 {
-	return {
+	const TArray<FVector> Spots = {
 		FVector(-450.0, -330.0, 0.0),
 		FVector(-450.0, 330.0, 0.0),
 		FVector(50.0, -780.0, 0.0),
 		FVector(150.0, 0.0, 0.0),
 		FVector(50.0, 780.0, 0.0),
 		FVector(850.0, 280.0, 0.0)};
+
+	TArray<FVector> Placed;
+	for (const FVector& Spot : Spots)
+	{
+		Placed.Add(FVector(Spot.X, Spot.Y, GroundHeight(Spot.X, Spot.Y)));
+	}
+	return Placed;
+}
+
+double AStormfrayArena::GroundHeight(double X, double Y)
+{
+	const double Broad = 20.0 * FMath::Sin(X * 0.00112) * FMath::Cos(Y * 0.00094);
+	const double Cross = 10.0 * FMath::Sin((X * 0.71 + Y) * 0.00195);
+	const double Ripple = 3.8 * (SmoothNoise(X * 0.0042, Y * 0.0042) * 2.0 - 1.0);
+	double Height = Broad + Cross + Ripple;
+
+	const double Edge = FMath::Max(FMath::Abs(X), FMath::Abs(Y));
+	if (Edge > HalfArena)
+	{
+		const double Out = Edge - HalfArena;
+		Height += 18.0 + Out * 0.028 + 14.0 * FMath::Sin(Out * 0.0034);
+	}
+	return Height;
 }
 
 void AStormfrayArena::BeginPlay()
 {
 	Super::BeginPlay();
-
-	for (const float Shade : {0.13f, 0.17f, 0.21f, 0.26f})
-	{
-		StoneMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(Shade, Shade * 0.95f, Shade * 0.87f)));
-	}
-
-	// Fixed seed: the arena looks the same every time.
-	const FRandomStream Random(7);
-	BuildFloor(Random);
-	BuildWalls(Random);
-	BuildPillars(Random);
+	BuildForest();
 }
 
 UBoxComponent* AStormfrayArena::AddBlocker(const FString& Name, const FVector& Center, const FVector& HalfSize)
@@ -116,109 +157,302 @@ UBoxComponent* AStormfrayArena::AddBlocker(const FString& Name, const FVector& C
 	return Blocker;
 }
 
-UStaticMeshComponent* AStormfrayArena::AddStone(UStaticMesh* Mesh, UMaterialInstanceDynamic* Material, const FVector& Center, const FVector& SizeCm, double Yaw)
+UStaticMeshComponent* AStormfrayArena::AddPiece(EStormfrayShape Shape, UMaterialInstanceDynamic* Material, const FVector& Center,
+	const FRotator& Rotation, const FVector& SizeCm, bool bCollision)
 {
-	UStaticMeshComponent* Stone = NewObject<UStaticMeshComponent>(this);
-	Stone->SetupAttachment(GetRootComponent());
-	Stone->SetStaticMesh(Mesh);
-	Stone->SetMaterial(0, Material);
-	Stone->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
-	Stone->SetRelativeLocation(Center);
-	Stone->SetRelativeRotation(FRotator(0.0, Yaw, 0.0));
-	Stone->SetRelativeScale3D(SizeCm / 100.0);
-	Stone->RegisterComponent();
-	Stones.Add(Stone);
-	return Stone;
-}
-
-UMaterialInstanceDynamic* AStormfrayArena::PickStone(const FRandomStream& Random) const
-{
-	return StoneMaterials[Random.RandRange(0, StoneMaterials.Num() - 1)];
-}
-
-void AStormfrayArena::BuildFloor(const FRandomStream& Random)
-{
-	UMaterialInstanceDynamic* Grout = StormfrayVisuals::MakeSurface(this, FLinearColor(0.035f, 0.033f, 0.03f));
-	AddStone(CubeMesh, Grout, FVector(0.0, 0.0, -14.0), FVector(HalfArena * 2.0, HalfArena * 2.0, 20.0));
-
-	constexpr int32 TilesPerSide = 10;
-	constexpr double TileSize = HalfArena * 2.0 / TilesPerSide;
-	for (int32 Row = 0; Row < TilesPerSide; ++Row)
+	UStaticMesh* Mesh = CylinderMesh;
+	if (Shape == EStormfrayShape::Sphere)
 	{
-		for (int32 Column = 0; Column < TilesPerSide; ++Column)
+		Mesh = SphereMesh;
+	}
+	else if (Shape == EStormfrayShape::Cone)
+	{
+		Mesh = ConeMesh;
+	}
+
+	UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(this);
+	Piece->SetupAttachment(GetRootComponent());
+	Piece->SetStaticMesh(Mesh);
+	Piece->SetMaterial(0, Material);
+	Piece->SetCollisionProfileName(bCollision ? UCollisionProfile::BlockAll_ProfileName : UCollisionProfile::NoCollision_ProfileName);
+	Piece->SetRelativeLocation(Center);
+	Piece->SetRelativeRotation(Rotation);
+	Piece->SetRelativeScale3D(SizeCm / 100.0);
+	Piece->RegisterComponent();
+	Scenery.Add(Piece);
+	return Piece;
+}
+
+void AStormfrayArena::BuildBounds()
+{
+	AddBlocker(TEXT("FloorSafety"), FVector(0.0, 0.0, -180.0), FVector(TerrainHalf, TerrainHalf, 40.0));
+
+	const double WallCenter = HalfArena + WallThickness / 2.0;
+	const FVector WallX(WallThickness / 2.0, HalfArena + WallThickness, WallHeight / 2.0);
+	const FVector WallY(HalfArena + WallThickness, WallThickness / 2.0, WallHeight / 2.0);
+	AddBlocker(TEXT("BoundNorth"), FVector(WallCenter, 0.0, WallHeight / 2.0), WallX);
+	AddBlocker(TEXT("BoundSouth"), FVector(-WallCenter, 0.0, WallHeight / 2.0), WallX);
+	AddBlocker(TEXT("BoundEast"), FVector(0.0, WallCenter, WallHeight / 2.0), WallY);
+	AddBlocker(TEXT("BoundWest"), FVector(0.0, -WallCenter, WallHeight / 2.0), WallY);
+}
+
+void AStormfrayArena::BuildCollisionTerrain()
+{
+	BuildTerrain();
+}
+
+void AStormfrayArena::BuildForest()
+{
+	if (bBuilt)
+	{
+		return;
+	}
+	bBuilt = true;
+
+	if (UMaterialInterface* CloudMaterial = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst")))
+	{
+		Clouds->SetMaterial(CloudMaterial);
+	}
+
+	GroundMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(0.16f, 0.22f, 0.09f)));
+	GroundMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(0.20f, 0.18f, 0.10f)));
+	BarkMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(0.18f, 0.11f, 0.06f)));
+	BarkMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(0.13f, 0.08f, 0.045f)));
+	LeafMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(0.10f, 0.24f, 0.08f)));
+	LeafMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(0.14f, 0.30f, 0.10f)));
+	LeafMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(0.08f, 0.18f, 0.07f)));
+	RockMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(0.28f, 0.27f, 0.24f)));
+	RockMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(0.22f, 0.23f, 0.20f)));
+
+	Terrain->SetMaterial(0, GroundMaterials[0]);
+	BuildRockMesh();
+	BuildTrees();
+	BuildRocks();
+	BuildFoliage();
+}
+
+void AStormfrayArena::BuildTerrain()
+{
+	TArray<FVector> Vertices;
+	TArray<int32> Triangles;
+	TArray<FVector> Normals;
+	TArray<FVector2D> UVs;
+	TArray<FColor> Colors;
+	TArray<FProcMeshTangent> Tangents;
+
+	const int32 Count = TerrainSteps + 1;
+	Vertices.Reserve(Count * Count);
+	Normals.Reserve(Count * Count);
+	UVs.Reserve(Count * Count);
+
+	for (int32 Row = 0; Row < Count; ++Row)
+	{
+		for (int32 Column = 0; Column < Count; ++Column)
 		{
-			const double Sink = Random.GetFraction() * 1.5;
-			const FVector Center(-HalfArena + (Row + 0.5) * TileSize, -HalfArena + (Column + 0.5) * TileSize, -10.0 - Sink);
-			AddStone(CubeMesh, PickStone(Random), Center, FVector(TileSize - Mortar, TileSize - Mortar, 20.0));
+			const double X = -TerrainHalf + (TerrainHalf * 2.0) * Column / TerrainSteps;
+			const double Y = -TerrainHalf + (TerrainHalf * 2.0) * Row / TerrainSteps;
+			Vertices.Add(FVector(X, Y, GroundHeight(X, Y)));
+			Normals.Add(GroundNormal(X, Y));
+			UVs.Add(FVector2D(static_cast<float>(Column) / TerrainSteps, static_cast<float>(Row) / TerrainSteps));
+			Colors.Add(FColor::White);
+			Tangents.Add(FProcMeshTangent(FVector(1.0, 0.0, 0.0), false));
+		}
+	}
+
+	for (int32 Row = 0; Row < TerrainSteps; ++Row)
+	{
+		for (int32 Column = 0; Column < TerrainSteps; ++Column)
+		{
+			const int32 I = Row * Count + Column;
+			Triangles.Add(I);
+			Triangles.Add(I + Count);
+			Triangles.Add(I + 1);
+			Triangles.Add(I + 1);
+			Triangles.Add(I + Count);
+			Triangles.Add(I + Count + 1);
+		}
+	}
+
+	Terrain->CreateMeshSection(0, Vertices, Triangles, Normals, UVs, Colors, Tangents, true);
+}
+
+void AStormfrayArena::FillRockMesh(TArray<FVector>& Vertices, TArray<int32>& Triangles, TArray<FVector>& Normals,
+	TArray<FVector2D>& UVs, TArray<FColor>& Colors, TArray<FProcMeshTangent>& Tangents) const
+{
+	for (int32 Ring = 0; Ring <= RockRings; ++Ring)
+	{
+		const double V = static_cast<double>(Ring) / RockRings;
+		const double Pitch = (V - 0.5) * UE_TWO_PI * 0.5;
+		const double Radius = FMath::Cos(Pitch);
+		const double Z = FMath::Sin(Pitch);
+		for (int32 Slice = 0; Slice <= RockSlices; ++Slice)
+		{
+			const double U = static_cast<double>(Slice) / RockSlices;
+			const double Yaw = U * UE_TWO_PI;
+			const double Noise = 0.78 + 0.34 * SmoothNoise(U * 4.0, V * 4.0);
+			const FVector Point(Radius * FMath::Cos(Yaw) * Noise, Radius * FMath::Sin(Yaw) * Noise, Z * Noise);
+			Vertices.Add(Point * 50.0);
+			Normals.Add(Point.GetSafeNormal());
+			UVs.Add(FVector2D(static_cast<float>(U), static_cast<float>(V)));
+			Colors.Add(FColor::White);
+			Tangents.Add(FProcMeshTangent(FVector(1.0, 0.0, 0.0), false));
+		}
+	}
+
+	const int32 Stride = RockSlices + 1;
+	for (int32 Ring = 0; Ring < RockRings; ++Ring)
+	{
+		for (int32 Slice = 0; Slice < RockSlices; ++Slice)
+		{
+			const int32 I = Ring * Stride + Slice;
+			Triangles.Add(I);
+			Triangles.Add(I + Stride);
+			Triangles.Add(I + 1);
+			Triangles.Add(I + 1);
+			Triangles.Add(I + Stride);
+			Triangles.Add(I + Stride + 1);
 		}
 	}
 }
 
-void AStormfrayArena::BuildWalls(const FRandomStream& Random)
+void AStormfrayArena::BuildRockMesh()
 {
-	UMaterialInstanceDynamic* Grout = StormfrayVisuals::MakeSurface(this, FLinearColor(0.035f, 0.033f, 0.03f));
+	FillRockMesh(RockVertices, RockTriangles, RockNormals, RockUVs, RockColors, RockTangents);
+}
 
-	constexpr int32 Courses = 4;
-	constexpr int32 BlocksPerCourse = 9;
-	constexpr double CourseHeight = WallHeight / Courses;
-	constexpr double WallLength = HalfArena * 2.0 + WallThickness * 2.0;
-	constexpr double BlockLength = WallLength / BlocksPerCourse;
-
-	for (int32 Side = 0; Side < 4; ++Side)
+bool AStormfrayArena::IsClearing(double X, double Y, double Extra) const
+{
+	const FVector Start = GetPlayerStart();
+	if (FVector::Dist2D(FVector(X, Y, 0.0), Start) < 220.0 + Extra)
 	{
-		const double Yaw = Side * 90.0;
-		const FRotator Turn(0.0, Yaw, 0.0);
-		const double Distance = HalfArena + WallThickness / 2.0;
+		return true;
+	}
 
-		AddStone(CubeMesh, Grout, Turn.RotateVector(FVector(Distance, 0.0, WallHeight / 2.0)),
-			FVector(WallThickness - 16.0, WallLength - 16.0, WallHeight - 8.0), Yaw);
-
-		for (int32 Course = 0; Course < Courses; ++Course)
+	for (const FVector& Spot : GetDummySpots())
+	{
+		if (FVector::Dist2D(FVector(X, Y, 0.0), Spot) < 160.0 + Extra)
 		{
-			// Alternate courses shift by half a block and close each end with a half block.
-			const bool bShifted = Course % 2 == 1;
-			const int32 Count = bShifted ? BlocksPerCourse + 1 : BlocksPerCourse;
-			double Start = -WallLength / 2.0;
-			for (int32 Block = 0; Block < Count; ++Block)
+			return true;
+		}
+	}
+	return false;
+}
+
+void AStormfrayArena::BuildTrees()
+{
+	const FRandomStream Random(11);
+	int32 Placed = 0;
+	for (int32 Attempt = 0; Attempt < 220 && Placed < 78; ++Attempt)
+	{
+		const double X = (Random.GetFraction() * 2.0 - 1.0) * (TerrainHalf - 180.0);
+		const double Y = (Random.GetFraction() * 2.0 - 1.0) * (TerrainHalf - 180.0);
+		const double Edge = FMath::Max(FMath::Abs(X), FMath::Abs(Y));
+		if (Edge < 980.0 && Random.GetFraction() < 0.72f)
+		{
+			continue;
+		}
+		if (IsClearing(X, Y, 40.0))
+		{
+			continue;
+		}
+
+		const double Ground = GroundHeight(X, Y);
+		const bool bPine = Random.GetFraction() > 0.45f;
+		const double Height = bPine ? 520.0 + Random.GetFraction() * 260.0 : 380.0 + Random.GetFraction() * 220.0;
+		const double Trunk = 22.0 + Random.GetFraction() * 14.0;
+		UMaterialInstanceDynamic* Bark = BarkMaterials[Random.RandRange(0, BarkMaterials.Num() - 1)];
+		UMaterialInstanceDynamic* Leaf = LeafMaterials[Random.RandRange(0, LeafMaterials.Num() - 1)];
+
+		AddPiece(EStormfrayShape::Cylinder, Bark, FVector(X, Y, Ground + Height * 0.28), FRotator::ZeroRotator,
+			FVector(Trunk, Trunk, Height * 0.56), true);
+
+		if (bPine)
+		{
+			for (int32 Layer = 0; Layer < 4; ++Layer)
 			{
-				const bool bHalf = bShifted && (Block == 0 || Block == Count - 1);
-				const double Length = bHalf ? BlockLength / 2.0 : BlockLength;
-				const double Jut = Random.GetFraction() * 6.0;
-				const FVector Center(Distance - Jut / 2.0, Start + Length / 2.0, (Course + 0.5) * CourseHeight);
-				AddStone(CubeMesh, PickStone(Random), Turn.RotateVector(Center),
-					FVector(WallThickness - Jut, Length - Mortar, CourseHeight - Mortar), Yaw);
-				Start += Length;
+				const double Width = 210.0 - Layer * 38.0;
+				const double Z = Ground + Height * 0.42 + Layer * (Height * 0.14);
+				AddPiece(EStormfrayShape::Cone, Leaf, FVector(X, Y, Z), FRotator::ZeroRotator, FVector(Width, Width, 150.0), false);
 			}
 		}
-
-		constexpr int32 Merlons = 8;
-		for (int32 Merlon = 0; Merlon < Merlons; ++Merlon)
+		else
 		{
-			const double Along = (Merlon + 0.5) / Merlons * WallLength - WallLength / 2.0;
-			AddStone(CubeMesh, PickStone(Random), Turn.RotateVector(FVector(Distance, Along, WallHeight + 40.0)),
-				FVector(WallThickness, 190.0, 80.0), Yaw);
+			for (int32 Clump = 0; Clump < 5; ++Clump)
+			{
+				const double Yaw = Clump * 72.0 + Random.GetFraction() * 20.0;
+				const FVector Out = FRotator(0.0, Yaw, 0.0).Vector() * (38.0 + Random.GetFraction() * 28.0);
+				const double Size = 130.0 + Random.GetFraction() * 70.0;
+				AddPiece(EStormfrayShape::Sphere, Leaf,
+					FVector(X, Y, Ground + Height * 0.72) + Out + FVector(0.0, 0.0, (Clump % 2) * 28.0),
+					FRotator::ZeroRotator, FVector(Size, Size * 0.92, Size * 0.78), false);
+			}
 		}
+		++Placed;
 	}
 }
 
-void AStormfrayArena::BuildPillars(const FRandomStream& Random)
+void AStormfrayArena::BuildRocks()
 {
-	UMaterialInstanceDynamic* Ember = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::FireGlow);
-	UMaterialInstanceDynamic* Frost = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::IceGlow);
-
-	constexpr int32 Drums = 3;
-	constexpr double DrumHeight = PillarHeight / Drums;
-	for (int32 Corner = 0; Corner < 4; ++Corner)
+	const FRandomStream Random(19);
+	int32 Placed = 0;
+	for (int32 Attempt = 0; Attempt < 90 && Placed < 28; ++Attempt)
 	{
-		const FVector Base((Corner & 1) ? PillarSpot : -PillarSpot, (Corner & 2) ? PillarSpot : -PillarSpot, 0.0);
-		for (int32 Drum = 0; Drum < Drums; ++Drum)
+		const double X = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 80.0);
+		const double Y = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 80.0);
+		if (IsClearing(X, Y, 80.0))
 		{
-			const double Width = PillarWidth - Drum * 12.0;
-			AddStone(CubeMesh, PickStone(Random), Base + FVector(0.0, 0.0, (Drum + 0.5) * DrumHeight),
-				FVector(Width, Width, DrumHeight - Mortar));
+			continue;
 		}
 
-		UStaticMeshComponent* Orb = AddStone(SphereMesh, (Corner & 2) ? Frost : Ember, Base + FVector(0.0, 0.0, PillarHeight + 34.0), FVector(64.0));
-		Orb->SetCastShadow(false);
+		const double Size = 55.0 + Random.GetFraction() * 90.0;
+		UProceduralMeshComponent* Rock = NewObject<UProceduralMeshComponent>(this);
+		Rock->SetupAttachment(GetRootComponent());
+		Rock->SetMobility(EComponentMobility::Movable);
+		Rock->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		Rock->SetRelativeLocation(FVector(X, Y, GroundHeight(X, Y) + Size * 0.16));
+		Rock->SetRelativeRotation(FRotator(Random.GetFraction() * 16.0, Random.GetFraction() * 360.0, Random.GetFraction() * 10.0));
+		Rock->SetRelativeScale3D(FVector(Size / 50.0, Size * 0.86 / 50.0, Size * 0.58 / 50.0));
+		Rock->RegisterComponent();
+		Rock->CreateMeshSection(0, RockVertices, RockTriangles, RockNormals, RockUVs, RockColors, RockTangents, true);
+		Rock->SetMaterial(0, RockMaterials[Random.RandRange(0, RockMaterials.Num() - 1)]);
+		Rocks.Add(Rock);
+		++Placed;
+	}
+}
+
+void AStormfrayArena::BuildFoliage()
+{
+	const FRandomStream Random(23);
+	UMaterialInstanceDynamic* Grass = LeafMaterials[1];
+	UMaterialInstanceDynamic* Bush = LeafMaterials[0];
+
+	for (int32 Index = 0; Index < 260; ++Index)
+	{
+		const double X = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 40.0);
+		const double Y = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 40.0);
+		if (IsClearing(X, Y, 20.0))
+		{
+			continue;
+		}
+
+		const double Height = 18.0 + Random.GetFraction() * 16.0;
+		AddPiece(EStormfrayShape::Cone, Grass, FVector(X, Y, GroundHeight(X, Y) + Height * 0.45),
+			FRotator(Random.GetFraction() * 8.0, Random.GetFraction() * 360.0, 0.0),
+			FVector(10.0 + Random.GetFraction() * 8.0, 10.0, Height), false);
+	}
+
+	for (int32 Index = 0; Index < 36; ++Index)
+	{
+		const double X = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 120.0);
+		const double Y = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 120.0);
+		if (IsClearing(X, Y, 50.0))
+		{
+			continue;
+		}
+
+		const double Size = 48.0 + Random.GetFraction() * 36.0;
+		AddPiece(EStormfrayShape::Sphere, Bush, FVector(X, Y, GroundHeight(X, Y) + Size * 0.28),
+			FRotator::ZeroRotator, FVector(Size * 1.2, Size, Size * 0.7), false);
 	}
 }

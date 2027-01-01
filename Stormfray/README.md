@@ -1,10 +1,10 @@
 # Stormfray
 
-A first-person melee and magic game for Unreal Engine 5.9. This first playable version is one stone arena with six training dummies. You strike with your right fist and cast fire and ice with your left hand.
+A first-person melee and magic game for Unreal Engine 5.9. This first playable version is a forest clearing with six training dummies. You strike with your right fist and cast fire and ice with your left hand.
 
-Everything is built from C++ using shapes and materials that ship with the engine, so there are no assets to import and nothing to set up in the editor.
+The forest is built from C++ using shapes, materials, sky, fog and clouds that ship with the engine, so the game runs with nothing extra to import. That generated forest is **not** HD. A photoreal forest needs free Epic content that you add yourself. See [Adding a more realistic forest](#adding-a-more-realistic-forest).
 
-> **Status:** the first playable version has been compiled and played in Unreal 5.9. The frost and thunder ground circles, the fire bolt look, the sky lightning and the frost ground shards have not been compiled or checked in Unreal yet. If a build fails, see [If the build fails](#if-the-build-fails).
+> **Status:** the first playable version has been compiled and played in Unreal 5.9. The frost and thunder ground circles, the fire bolt look, the sky lightning, the frost ground shards and the forest clearing have not been compiled or checked in Unreal yet. If a build fails, see [If the build fails](#if-the-build-fails).
 
 ## 1. Install what you need
 
@@ -47,7 +47,7 @@ This creates a solution file called `Stormfray` next to the `.uproject`. If you 
 ## 5. Play
 
 1. Double-click `Stormfray.uproject`. The first launch is slow while Unreal prepares shaders.
-2. The editor opens on an empty black level. That is expected, because the arena is built when you press Play.
+2. The editor opens on an empty black level. That is expected, because the forest clearing is built when you press Play.
 3. Press **Play** in the toolbar, or Alt+P.
 4. If the mouse doesn't turn the view, click once inside the game view.
 
@@ -80,6 +80,34 @@ Hold strike or fire to repeat it. Frost and thunder do not repeat while held.
 - Fire thaws a frozen target, and ice puts out a burning one.
 - Targets get back up 6 seconds after they fall.
 
+## Adding a more realistic forest
+
+The generated clearing uses engine shapes. Trees are trunks with cone or sphere crowns, rocks are lumpy generated meshes, and the ground is a coloured rolling mesh with no photo textures. Sun, sky, fog and clouds come from the engine. That is as far as code alone can go without custom assets.
+
+A truly HD forest needs free Epic content from Fab. As of November 2026, Quixel said the full Megascans library is free on Fab under the Fab Standard License. Only add a listing if it shows **Free** and **Standard License**. Do not add paid assets. Do not copy those files into this repository; Fab's license does not allow redistributing them on their own.
+
+These packs were free when checked:
+
+- [European Beech](https://www.fab.com/listings/d11cc01d-9422-41b7-950f-416c9ce79caf)
+- [Norway Maple](https://www.fab.com/listings/1f65d477-f44e-4ccb-95c1-788c99e33b56)
+- [Common Hazel](https://www.fab.com/listings/81bc7ba6-4686-4f94-9d2b-83eb1fdc4079)
+- [Nordic Forest Rock Large](https://www.fab.com/listings/58697649-903a-484b-b6a7-90ea78b0c131)
+- [Nordic Forest Rock Medium](https://www.fab.com/listings/b826d7ef-30e3-4cd4-831c-f548e8aa3288)
+- [Nordic Forest Rock Small](https://www.fab.com/listings/8a4a9ccd-ab58-44ed-9ec1-d8609d2fe50a)
+
+The tree packs currently list Unreal Engine 5.1 to 5.6. If Fab or Unreal 5.9 refuses one, skip it and try another free Quixel tree or rock listing.
+
+1. Open `Stormfray.uproject` in Unreal 5.9.
+2. Open **Window > Fab**. If Fab is missing, open **Edit > Plugins**, enable **Fab**, and restart.
+3. Sign in with your Epic Games account.
+4. Search for `European Beech`. Open the listing. Confirm it says **Free**. Click **Add to My Library**.
+5. Open **My Library**, find European Beech, and click the **+** button to add it to this project.
+6. If Unreal asks to enable plugins, accept and restart.
+7. Repeat steps 4 to 6 for Norway Maple, Common Hazel, and the three Nordic Forest rocks.
+8. Optional: search Fab for a free Quixel ground surface such as forest floor or mossy ground. Add it only if the listing is Free.
+9. Press Play. The generated forest still appears, because the game builds the clearing in code. The Fab files are now in the project, ready if a later change uses them.
+10. To place one by hand in the empty editor level: open the Content Drawer, find the imported mesh, and drag it into the view. The generated clearing is created only after Play, so hand-placed pieces in the empty map will not replace the code forest unless the game is later changed to load them.
+
 ## If the build fails
 
 - **Build errors** appear in Visual Studio's **Output** window (**View > Output**, with **Show output from: Build**). Use that rather than the **Error List**, which can show extra follow-on errors that hide the real cause. Scroll up to the **first** line containing `error`, because later ones are often caused by it.
@@ -101,7 +129,7 @@ Hold strike or fire to repeat it. Frost and thunder do not repeat while held.
 ## For developers
 
 - `Source/Stormfray/CombatRules.h` holds damage, timings and cooldowns. It uses no Unreal code.
-- `StormfrayGameMode` creates the arena and dummies, `StormfrayCharacter` is the player, and `StormfrayHUD` draws the screen text.
+- `StormfrayGameMode` creates the forest clearing and dummies, `StormfrayCharacter` is the player, and `StormfrayHUD` draws the screen text.
 - The combat rules have tests that run without Unreal, using any C++20 compiler. Run this from the `Stormfray` folder:
 
 ```bash

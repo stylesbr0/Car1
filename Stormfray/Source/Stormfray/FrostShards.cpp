@@ -8,6 +8,7 @@
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "StormfrayArena.h"
 #include "StormfrayVisuals.h"
 #include "TrainingDummy.h"
 
@@ -32,8 +33,9 @@ namespace
 			return false;
 		}
 
-		// Walls, pillars and dummies are not the ground the shards should rise from.
-		if (Hit.ImpactNormal.Z < 0.65 || Cast<ATrainingDummy>(Hit.GetActor()))
+		// Trees, rocks and dummies are not the ground the shards should rise from.
+		const double GroundZ = AStormfrayArena::GroundHeight(Hit.ImpactPoint.X, Hit.ImpactPoint.Y);
+		if (Hit.ImpactNormal.Z < 0.65 || Cast<ATrainingDummy>(Hit.GetActor()) || FMath::Abs(Hit.ImpactPoint.Z - GroundZ) > 18.0)
 		{
 			return false;
 		}
@@ -98,7 +100,7 @@ void AFrostShards::Start(const FVector& ImpactPoint, const AActor* Ignore)
 	FVector Center = ImpactPoint;
 	if (!FindGround(World, ImpactPoint, Ignore, Center))
 	{
-		Center = FVector(ImpactPoint.X, ImpactPoint.Y, 0.0);
+		Center = FVector(ImpactPoint.X, ImpactPoint.Y, AStormfrayArena::GroundHeight(ImpactPoint.X, ImpactPoint.Y));
 	}
 	SetActorLocation(Center);
 
@@ -125,7 +127,7 @@ void AFrostShards::Start(const FVector& ImpactPoint, const AActor* Ignore)
 		if (!bFound)
 		{
 			Ground = Center + FRotator(0.0, Index * 137.5, 0.0).Vector() * (FrostRadius * 0.45);
-			Ground.Z = Center.Z;
+			Ground.Z = AStormfrayArena::GroundHeight(Ground.X, Ground.Y);
 		}
 
 		GroundPoints.Add(Ground);

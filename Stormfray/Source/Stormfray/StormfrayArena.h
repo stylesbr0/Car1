@@ -2,17 +2,22 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "StormfrayVisuals.h"
+#include "ProceduralMeshComponent.h"
 #include "StormfrayArena.generated.h"
 
 class UBoxComponent;
 class UDirectionalLightComponent;
+class UExponentialHeightFogComponent;
 class UMaterialInstanceDynamic;
+class UProceduralMeshComponent;
 class USkyAtmosphereComponent;
 class USkyLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UVolumetricCloudComponent;
 
-// The walled stone arena with its sky and lights. The floor's top surface is at Z = 0.
+// A forest clearing with rolling ground, trees, rocks and foliage. Built in code from engine shapes.
 UCLASS(NotBlueprintable)
 class AStormfrayArena : public AActor
 {
@@ -21,8 +26,9 @@ class AStormfrayArena : public AActor
 public:
 	AStormfrayArena();
 
-	static FVector GetPlayerStart() { return FVector(-1150.0, 0.0, 100.0); }
+	static FVector GetPlayerStart();
 	static TArray<FVector> GetDummySpots();
+	static double GroundHeight(double X, double Y);
 
 protected:
 	virtual void BeginPlay() override;
@@ -38,22 +44,64 @@ private:
 	TObjectPtr<USkyAtmosphereComponent> Atmosphere;
 
 	UPROPERTY()
-	TObjectPtr<UStaticMesh> CubeMesh;
+	TObjectPtr<UExponentialHeightFogComponent> Fog;
+
+	UPROPERTY()
+	TObjectPtr<UVolumetricCloudComponent> Clouds;
+
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> Terrain;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CylinderMesh;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> SphereMesh;
 
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> Stones;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> ConeMesh;
+
+	TArray<FVector> RockVertices;
+	TArray<int32> RockTriangles;
+	TArray<FVector> RockNormals;
+	TArray<FVector2D> RockUVs;
+	TArray<FColor> RockColors;
+	TArray<FProcMeshTangent> RockTangents;
 
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UMaterialInstanceDynamic>> StoneMaterials;
+	TArray<TObjectPtr<UStaticMeshComponent>> Scenery;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UProceduralMeshComponent>> Rocks;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> GroundMaterials;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> BarkMaterials;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> LeafMaterials;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> RockMaterials;
+
+	bool bBuilt = false;
 
 	UBoxComponent* AddBlocker(const FString& Name, const FVector& Center, const FVector& HalfSize);
-	UStaticMeshComponent* AddStone(UStaticMesh* Mesh, UMaterialInstanceDynamic* Material, const FVector& Center, const FVector& SizeCm, double Yaw = 0.0);
-	UMaterialInstanceDynamic* PickStone(const FRandomStream& Random) const;
+	UStaticMeshComponent* AddPiece(EStormfrayShape Shape, UMaterialInstanceDynamic* Material, const FVector& Center,
+		const FRotator& Rotation, const FVector& SizeCm, bool bCollision);
 
-	void BuildFloor(const FRandomStream& Random);
-	void BuildWalls(const FRandomStream& Random);
-	void BuildPillars(const FRandomStream& Random);
+	void BuildCollisionTerrain();
+	void BuildForest();
+	void BuildTerrain();
+	void BuildRockMesh();
+	void FillRockMesh(TArray<FVector>& Vertices, TArray<int32>& Triangles, TArray<FVector>& Normals,
+		TArray<FVector2D>& UVs, TArray<FColor>& Colors, TArray<FProcMeshTangent>& Tangents) const;
+	void BuildTrees();
+	void BuildRocks();
+	void BuildFoliage();
+	void BuildBounds();
+
+	bool IsClearing(double X, double Y, double Extra) const;
 };

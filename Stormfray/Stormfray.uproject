@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.9",
 	"Category": "",
-	"Description": "First-person melee and fire/ice casting in a stone training arena.",
+	"Description": "First-person melee and fire/ice casting in a forest training clearing.",
 	"Modules": [
 		{
 			"Name": "Stormfray",
@@ -13,6 +13,10 @@
 	"Plugins": [
 		{
 			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "ProceduralMeshComponent",
 			"Enabled": true
 		}
 	]
