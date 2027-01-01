@@ -3,6 +3,7 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -14,6 +15,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Math/RandomStream.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Modules/ModuleManager.h"
 #include "ProceduralMeshComponent.h"
 #include "Stormfray.h"
@@ -57,6 +59,62 @@ namespace
 		const double Dx = AStormfrayArena::GroundHeight(X + Step, Y) - AStormfrayArena::GroundHeight(X - Step, Y);
 		const double Dy = AStormfrayArena::GroundHeight(X, Y + Step) - AStormfrayArena::GroundHeight(X, Y - Step);
 		return FVector(-Dx, -Dy, Step * 2.0).GetSafeNormal();
+	}
+
+	int32 MeshScore(const FString& Path)
+	{
+		int32 Score = 0;
+		if (Path.Contains(TEXT("LOD3")))
+		{
+			Score += 40;
+		}
+		else if (Path.Contains(TEXT("LOD2")))
+		{
+			Score += 30;
+		}
+		else if (Path.Contains(TEXT("LOD1")))
+		{
+			Score += 20;
+		}
+		else if (Path.Contains(TEXT("LOD0")))
+		{
+			Score -= 10;
+		}
+		if (Path.Contains(TEXT("SimpleWind")))
+		{
+			Score += 15;
+		}
+		if (Path.Contains(TEXT("PivotPainter")) || Path.Contains(TEXT("Pivot_Painter")))
+		{
+			Score -= 25;
+		}
+		if (Path.Contains(TEXT("Nanite")) || Path.Contains(TEXT("HighPoly")))
+		{
+			Score -= 15;
+		}
+		return Score;
+	}
+
+	FString FamilyKey(const FString& Path)
+	{
+		FString Key = Path.ToLower();
+		Key = Key.Replace(TEXT("lod0"), TEXT(""));
+		Key = Key.Replace(TEXT("lod1"), TEXT(""));
+		Key = Key.Replace(TEXT("lod2"), TEXT(""));
+		Key = Key.Replace(TEXT("lod3"), TEXT(""));
+		Key = Key.Replace(TEXT("simplewind"), TEXT(""));
+		Key = Key.Replace(TEXT("pivotpainter"), TEXT(""));
+		return Key;
+	}
+
+	int32 ReadCount(const TCHAR* Key, int32 Fallback, int32 MinValue, int32 MaxValue)
+	{
+		int32 Value = Fallback;
+		if (GConfig)
+		{
+			GConfig->GetInt(TEXT("/Script/Stormfray.StormfrayForest"), Key, Value, GGameIni);
+		}
+		return FMath::Clamp(Value, MinValue, MaxValue);
 	}
 }
 
@@ -229,11 +287,26 @@ void AStormfrayArena::BuildForest()
 	RockMaterials.Add(StormfrayVisuals::MakeSurface(this, FLinearColor(0.22f, 0.23f, 0.20f)));
 
 	Terrain->SetMaterial(0, GroundMaterials[0]);
+	LoadForestSettings();
 	FindFabMeshes();
 	BuildRockMesh();
 	BuildTrees();
 	BuildRocks();
 	BuildFoliage();
+
+	UE_LOG(LogStormfray, Log, TEXT("Forest counts: imported trees %d / %d, imported rocks %d / %d, foliage %d / %d, loaded tree meshes %d, loaded rock meshes %d, foliage cull %d."),
+		SpawnedImportedTrees, MaxImportedTrees, SpawnedImportedRocks, MaxImportedRocks, SpawnedFoliage, MaxFoliage,
+		FabTreeMeshes.Num(), FabRockMeshes.Num(), FoliageCullDistance);
+}
+
+void AStormfrayArena::LoadForestSettings()
+{
+	MaxImportedTrees = ReadCount(TEXT("MaxImportedTrees"), 20, 0, 40);
+	MaxImportedRocks = ReadCount(TEXT("MaxImportedRocks"), 10, 0, 20);
+	MaxFoliage = ReadCount(TEXT("MaxFoliage"), 64, 0, 120);
+	FoliageCullDistance = ReadCount(TEXT("FoliageCullDistance"), 3200, 800, 8000);
+	MaxLoadedTreeMeshes = ReadCount(TEXT("MaxLoadedTreeMeshes"), 4, 1, 8);
+	MaxLoadedRockMeshes = ReadCount(TEXT("MaxLoadedRockMeshes"), 3, 1, 6);
 }
 
 void AStormfrayArena::FindFabMeshes()
@@ -267,45 +340,87 @@ void AStormfrayArena::FindFabMeshes()
 	TArray<FAssetData> Assets;
 	AssetRegistry.GetAssets(Filter, Assets);
 
+	TArray<FAssetData> TreeCandidates;
+	TArray<FAssetData> RockCandidates;
+	TArray<int32> TreeScores;
+	TArray<int32> RockScores;
+
 	for (const FAssetData& Asset : Assets)
 	{
 		const FString Path = Asset.GetObjectPathString();
-		if (Path.Contains(TEXT("Billboard")) || Path.Contains(TEXT("Impostor")) || Path.Contains(TEXT("/Maps/")))
+		if (Path.Contains(TEXT("Billboard")) || Path.Contains(TEXT("Impostor")) || Path.Contains(TEXT("/Maps/"))
+			|| Path.Contains(TEXT("/MSPresets/")) || Path.Contains(TEXT("PivotPainter")) || Path.Contains(TEXT("Pivot_Painter")))
 		{
 			continue;
 		}
 
-		UStaticMesh* Mesh = Cast<UStaticMesh>(Asset.GetAsset());
-		if (!Mesh)
-		{
-			continue;
-		}
-
-		const FBoxSphereBounds Bounds = Mesh->GetBounds();
-		const double Height = Bounds.BoxExtent.Z * 2.0;
 		const bool bRock = Path.Contains(TEXT("Nordic_Forest_Rock")) || Path.Contains(TEXT("NordicForestRock"));
 		if (bRock)
 		{
-			if (Height < 12.0)
+			RockCandidates.Add(Asset);
+			RockScores.Add(MeshScore(Path));
+			continue;
+		}
+
+		if (Path.Contains(TEXT("/EuropeanBeech/")) || Path.Contains(TEXT("/Megaplant_Library/")))
+		{
+			TreeCandidates.Add(Asset);
+			TreeScores.Add(MeshScore(Path));
+		}
+	}
+
+		auto LoadBest = [](TArray<FAssetData>& Candidates, TArray<int32>& Scores, TArray<TObjectPtr<UStaticMesh>>& OutMeshes,
+		int32 Limit, double MinHeight, const TCHAR* Kind)
+	{
+		TArray<int32> Order;
+		for (int32 Index = 0; Index < Candidates.Num(); ++Index)
+		{
+			Order.Add(Index);
+		}
+		Order.Sort([&Scores](int32 A, int32 B) { return Scores[A] > Scores[B]; });
+
+		TArray<FString> UsedFamilies;
+		for (int32 OrderIndex = 0; OrderIndex < Order.Num() && OutMeshes.Num() < Limit; ++OrderIndex)
+		{
+			const FAssetData& Asset = Candidates[Order[OrderIndex]];
+			const FString Path = Asset.GetObjectPathString();
+			const FString Family = FamilyKey(Path);
+			bool bUsed = false;
+			for (const FString& Used : UsedFamilies)
+			{
+				if (Used.Contains(*Family) || Family.Contains(*Used))
+				{
+					bUsed = true;
+					break;
+				}
+			}
+			if (bUsed)
 			{
 				continue;
 			}
-			FabRockMeshes.Add(Mesh);
-			UE_LOG(LogStormfray, Log, TEXT("Fab rock mesh: %s"), *Path);
-			continue;
+
+			UStaticMesh* Mesh = Cast<UStaticMesh>(Asset.GetAsset());
+			if (!Mesh)
+			{
+				continue;
+			}
+
+			const double Height = Mesh->GetBounds().BoxExtent.Z * 2.0;
+			if (Height < MinHeight)
+			{
+				continue;
+			}
+
+			UsedFamilies.Add(Family);
+			OutMeshes.Add(Mesh);
+			UE_LOG(LogStormfray, Log, TEXT("Fab %s mesh: %s"), Kind, *Path);
 		}
+	};
 
-		const bool bTreeFolder = Path.Contains(TEXT("/EuropeanBeech/")) || Path.Contains(TEXT("/Megaplant_Library/"));
-		if (!bTreeFolder || Path.Contains(TEXT("/MSPresets/")) || Height < 140.0)
-		{
-			continue;
-		}
+	LoadBest(TreeCandidates, TreeScores, FabTreeMeshes, MaxLoadedTreeMeshes, 140.0, TEXT("tree"));
+	LoadBest(RockCandidates, RockScores, FabRockMeshes, MaxLoadedRockMeshes, 12.0, TEXT("rock"));
 
-		FabTreeMeshes.Add(Mesh);
-		UE_LOG(LogStormfray, Log, TEXT("Fab tree mesh: %s"), *Path);
-	}
-
-	UE_LOG(LogStormfray, Log, TEXT("Fab scan found %d tree meshes and %d rock meshes."), FabTreeMeshes.Num(), FabRockMeshes.Num());
+	UE_LOG(LogStormfray, Log, TEXT("Fab scan kept %d tree meshes and %d rock meshes."), FabTreeMeshes.Num(), FabRockMeshes.Num());
 	if (FabTreeMeshes.Num() == 0)
 	{
 		UE_LOG(LogStormfray, Log, TEXT("No Fab tree meshes found; using the generated trees."));
@@ -316,21 +431,47 @@ void AStormfrayArena::FindFabMeshes()
 	}
 }
 
-UStaticMeshComponent* AStormfrayArena::AddImportedMesh(UStaticMesh* Mesh, const FVector& Ground, const FRotator& Rotation, double Scale)
+UHierarchicalInstancedStaticMeshComponent* AStormfrayArena::GetOrCreateInstances(UStaticMesh* Mesh, UMaterialInstanceDynamic* Material,
+	bool bCollision, int32 CullDistance)
 {
-	const FBoxSphereBounds Bounds = Mesh->GetBounds();
-	const double Bottom = (Bounds.Origin.Z - Bounds.BoxExtent.Z) * Scale;
+	for (UHierarchicalInstancedStaticMeshComponent* Existing : Instances)
+	{
+		if (Existing && Existing->GetStaticMesh() == Mesh)
+		{
+			return Existing;
+		}
+	}
 
-	UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(this);
-	Piece->SetupAttachment(GetRootComponent());
-	Piece->SetStaticMesh(Mesh);
-	Piece->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
-	Piece->SetRelativeLocation(Ground - FVector(0.0, 0.0, Bottom));
-	Piece->SetRelativeRotation(Rotation);
-	Piece->SetRelativeScale3D(FVector(Scale));
-	Piece->RegisterComponent();
-	Scenery.Add(Piece);
-	return Piece;
+	UHierarchicalInstancedStaticMeshComponent* Hism = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+	Hism->SetupAttachment(GetRootComponent());
+	Hism->SetMobility(EComponentMobility::Movable);
+	Hism->SetStaticMesh(Mesh);
+	if (Material)
+	{
+		Hism->SetMaterial(0, Material);
+	}
+	Hism->SetCollisionProfileName(bCollision ? UCollisionProfile::BlockAll_ProfileName : UCollisionProfile::NoCollision_ProfileName);
+	if (CullDistance > 0)
+	{
+		Hism->SetCullDistances(CullDistance / 2, CullDistance);
+	}
+	Hism->RegisterComponent();
+	Instances.Add(Hism);
+	return Hism;
+}
+
+void AStormfrayArena::AddMeshInstance(UStaticMesh* Mesh, UMaterialInstanceDynamic* Material, const FVector& Ground, const FRotator& Rotation,
+	const FVector& Scale, bool bCollision, int32 CullDistance, bool bSitOnGround)
+{
+	FVector Location = Ground;
+	if (bSitOnGround)
+	{
+		const FBoxSphereBounds Bounds = Mesh->GetBounds();
+		Location.Z -= (Bounds.Origin.Z - Bounds.BoxExtent.Z) * Scale.Z;
+	}
+
+	UHierarchicalInstancedStaticMeshComponent* Hism = GetOrCreateInstances(Mesh, Material, bCollision, CullDistance);
+	Hism->AddInstance(FTransform(Rotation, Location, Scale), false);
 }
 
 void AStormfrayArena::BuildTerrain()
@@ -444,16 +585,21 @@ void AStormfrayArena::BuildTrees()
 {
 	const FRandomStream Random(11);
 	int32 Placed = 0;
-	for (int32 Attempt = 0; Attempt < 220 && Placed < 78; ++Attempt)
+	const int32 TreeLimit = FabTreeMeshes.Num() > 0 ? MaxImportedTrees : 78;
+	for (int32 Attempt = 0; Attempt < 220 && Placed < TreeLimit; ++Attempt)
 	{
 		const double X = (Random.GetFraction() * 2.0 - 1.0) * (TerrainHalf - 180.0);
 		const double Y = (Random.GetFraction() * 2.0 - 1.0) * (TerrainHalf - 180.0);
 		const double Edge = FMath::Max(FMath::Abs(X), FMath::Abs(Y));
+		if (FabTreeMeshes.Num() > 0 && Edge < 1100.0)
+		{
+			continue;
+		}
 		if (Edge < 980.0 && Random.GetFraction() < 0.72f)
 		{
 			continue;
 		}
-		if (IsClearing(X, Y, FabTreeMeshes.Num() > 0 ? 140.0 : 40.0))
+		if (IsClearing(X, Y, FabTreeMeshes.Num() > 0 ? 180.0 : 40.0))
 		{
 			continue;
 		}
@@ -463,7 +609,9 @@ void AStormfrayArena::BuildTrees()
 		{
 			UStaticMesh* Mesh = FabTreeMeshes[Random.RandRange(0, FabTreeMeshes.Num() - 1)];
 			const double Scale = 0.88 + Random.GetFraction() * 0.28;
-			AddImportedMesh(Mesh, FVector(X, Y, Ground), FRotator(0.0, Random.GetFraction() * 360.0, 0.0), Scale);
+			AddMeshInstance(Mesh, nullptr, FVector(X, Y, Ground), FRotator(0.0, Random.GetFraction() * 360.0, 0.0),
+				FVector(Scale), true, 0, true);
+			++SpawnedImportedTrees;
 			++Placed;
 			continue;
 		}
@@ -506,7 +654,8 @@ void AStormfrayArena::BuildRocks()
 {
 	const FRandomStream Random(19);
 	int32 Placed = 0;
-	for (int32 Attempt = 0; Attempt < 90 && Placed < 28; ++Attempt)
+	const int32 RockLimit = FabRockMeshes.Num() > 0 ? MaxImportedRocks : 28;
+	for (int32 Attempt = 0; Attempt < 90 && Placed < RockLimit; ++Attempt)
 	{
 		const double X = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 80.0);
 		const double Y = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 80.0);
@@ -522,8 +671,10 @@ void AStormfrayArena::BuildRocks()
 			const FBoxSphereBounds Bounds = Mesh->GetBounds();
 			const double MeshSize = FMath::Max(Bounds.BoxExtent.X, Bounds.BoxExtent.Y) * 2.0;
 			const double Scale = MeshSize > 1.0 ? (Size * 2.0) / MeshSize : 1.0;
-			AddImportedMesh(Mesh, FVector(X, Y, GroundHeight(X, Y)),
-				FRotator(Random.GetFraction() * 12.0, Random.GetFraction() * 360.0, Random.GetFraction() * 8.0), Scale);
+			AddMeshInstance(Mesh, nullptr, FVector(X, Y, GroundHeight(X, Y)),
+				FRotator(Random.GetFraction() * 12.0, Random.GetFraction() * 360.0, Random.GetFraction() * 8.0),
+				FVector(Scale), true, 0, true);
+			++SpawnedImportedRocks;
 			++Placed;
 			continue;
 		}
@@ -549,32 +700,36 @@ void AStormfrayArena::BuildFoliage()
 	UMaterialInstanceDynamic* Grass = LeafMaterials[1];
 	UMaterialInstanceDynamic* Bush = LeafMaterials[0];
 
-	for (int32 Index = 0; Index < 260; ++Index)
+	const int32 GrassLimit = FMath::Max(0, MaxFoliage - MaxFoliage / 5);
+	for (int32 Index = 0; Index < GrassLimit; ++Index)
 	{
 		const double X = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 40.0);
 		const double Y = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 40.0);
-		if (IsClearing(X, Y, 20.0))
+		if (IsClearing(X, Y, 40.0))
 		{
 			continue;
 		}
 
 		const double Height = 18.0 + Random.GetFraction() * 16.0;
-		AddPiece(EStormfrayShape::Cone, Grass, FVector(X, Y, GroundHeight(X, Y) + Height * 0.45),
+		AddMeshInstance(ConeMesh, Grass, FVector(X, Y, GroundHeight(X, Y) + Height * 0.45),
 			FRotator(Random.GetFraction() * 8.0, Random.GetFraction() * 360.0, 0.0),
-			FVector(10.0 + Random.GetFraction() * 8.0, 10.0, Height), false);
+			FVector(10.0 + Random.GetFraction() * 8.0, 10.0, Height) / 100.0, false, FoliageCullDistance, false);
+		++SpawnedFoliage;
 	}
 
-	for (int32 Index = 0; Index < 36; ++Index)
+	const int32 BushLimit = MaxFoliage - SpawnedFoliage;
+	for (int32 Index = 0; Index < BushLimit; ++Index)
 	{
 		const double X = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 120.0);
 		const double Y = (Random.GetFraction() * 2.0 - 1.0) * (HalfArena - 120.0);
-		if (IsClearing(X, Y, 50.0))
+		if (IsClearing(X, Y, 70.0))
 		{
 			continue;
 		}
 
 		const double Size = 48.0 + Random.GetFraction() * 36.0;
-		AddPiece(EStormfrayShape::Sphere, Bush, FVector(X, Y, GroundHeight(X, Y) + Size * 0.28),
-			FRotator::ZeroRotator, FVector(Size * 1.2, Size, Size * 0.7), false);
+		AddMeshInstance(SphereMesh, Bush, FVector(X, Y, GroundHeight(X, Y) + Size * 0.28),
+			FRotator::ZeroRotator, FVector(Size * 1.2, Size, Size * 0.7) / 100.0, false, FoliageCullDistance, false);
+		++SpawnedFoliage;
 	}
 }

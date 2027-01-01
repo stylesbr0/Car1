@@ -13,6 +13,7 @@ class UMaterialInstanceDynamic;
 class UProceduralMeshComponent;
 class USkyAtmosphereComponent;
 class USkyLightComponent;
+class UHierarchicalInstancedStaticMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UVolumetricCloudComponent;
@@ -93,6 +94,19 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMesh>> FabRockMeshes;
 
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Instances;
+
+	int32 MaxImportedTrees = 20;
+	int32 MaxImportedRocks = 10;
+	int32 MaxFoliage = 64;
+	int32 FoliageCullDistance = 3200;
+	int32 MaxLoadedTreeMeshes = 4;
+	int32 MaxLoadedRockMeshes = 3;
+	int32 SpawnedImportedTrees = 0;
+	int32 SpawnedImportedRocks = 0;
+	int32 SpawnedFoliage = 0;
+
 	bool bBuilt = false;
 
 	UBoxComponent* AddBlocker(const FString& Name, const FVector& Center, const FVector& HalfSize);
@@ -105,12 +119,16 @@ private:
 	void BuildRockMesh();
 	void FillRockMesh(TArray<FVector>& Vertices, TArray<int32>& Triangles, TArray<FVector>& Normals,
 		TArray<FVector2D>& UVs, TArray<FColor>& Colors, TArray<FProcMeshTangent>& Tangents) const;
+	void LoadForestSettings();
 	void FindFabMeshes();
 	void BuildTrees();
 	void BuildRocks();
 	void BuildFoliage();
 	void BuildBounds();
-	UStaticMeshComponent* AddImportedMesh(UStaticMesh* Mesh, const FVector& Ground, const FRotator& Rotation, double Scale);
+	UHierarchicalInstancedStaticMeshComponent* GetOrCreateInstances(UStaticMesh* Mesh, UMaterialInstanceDynamic* Material,
+		bool bCollision, int32 CullDistance);
+	void AddMeshInstance(UStaticMesh* Mesh, UMaterialInstanceDynamic* Material, const FVector& Ground, const FRotator& Rotation,
+		const FVector& Scale, bool bCollision, int32 CullDistance, bool bSitOnGround);
 
 	bool IsClearing(double X, double Y, double Extra) const;
 };
