@@ -1,0 +1,422 @@
+#include "EmberfrostCharacter.h"
+
+#include "Camera/CameraComponent.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/InputComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "EffectBurst.h"
+#include "Emberfrost.h"
+#include "EmberfrostGameMode.h"
+#include "EmberfrostVisuals.h"
+#include "Engine/HitResult.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "InputAction.h"
+#include "InputActionValue.h"
+#include "InputCoreTypes.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "MagicBolt.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "TrainingDummy.h"
+
+using namespace EmberfrostRules;
+
+namespace
+{
+	constexpr float BaseFieldOfView = 95.0f;
+	constexpr double LookDegreesPerUnit = 2.5;
+	constexpr double MaxLookPitch = 86.0;
+
+	constexpr double StrikeReach = 185.0;
+	constexpr float StrikeRadius = 32.0f;
+
+	// The fist is at full stretch, and the blow lands, this long after the click.
+	constexpr float StrikeContactSeconds = 0.06f;
+
+	const FVector RightArmRest(36.0, 23.0, -23.0);
+	const FVector LeftArmRest(36.0, -23.0, -23.0);
+
+	// How far a thrust is extended: out by OutSeconds, held briefly, then eased back.
+	float ThrustAmount(float Time, float OutSeconds, float HoldSeconds, float BackSeconds)
+	{
+		if (Time < OutSeconds)
+		{
+			return FMath::InterpEaseOut(0.0f, 1.0f, Time / OutSeconds, 2.0f);
+		}
+		const float Returning = (Time - OutSeconds - HoldSeconds) / BackSeconds;
+		return 1.0f - FMath::SmoothStep(0.0f, 1.0f, Returning);
+	}
+}
+
+AEmberfrostCharacter::AEmberfrostCharacter()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	GetCapsuleComponent()->InitCapsuleSize(34.0f, 92.0f);
+	bUseControllerRotationYaw = true;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(GetCapsuleComponent());
+	Camera->SetRelativeLocation(FVector(0.0, 0.0, 74.0));
+	Camera->bUsePawnControlRotation = true;
+	Camera->SetFieldOfView(BaseFieldOfView);
+
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	Movement->MaxWalkSpeed = 560.0f;
+	Movement->MaxAcceleration = 4200.0f;
+	Movement->BrakingDecelerationWalking = 3200.0f;
+	Movement->JumpZVelocity = 520.0f;
+	Movement->GravityScale = 1.35f;
+	Movement->AirControl = 0.45f;
+
+	BuildArms();
+}
+
+void AEmberfrostCharacter::BuildArms()
+{
+	using namespace EmberfrostVisuals;
+
+	RightArm = CreateDefaultSubobject<USceneComponent>(TEXT("RightArm"));
+	RightArm->SetupAttachment(Camera);
+	RightArm->SetRelativeLocation(RightArmRest);
+
+	LeftArm = CreateDefaultSubobject<USceneComponent>(TEXT("LeftArm"));
+	LeftArm->SetupAttachment(Camera);
+	LeftArm->SetRelativeLocation(LeftArmRest);
+
+	// Each arm's origin is the wrist, with the forearm running back towards the viewer.
+	const FRotator Lengthwise(90.0, 0.0, 0.0);
+	SleeveParts.Add(AddPart(*this, RightArm, TEXT("RightSleeve"), EEmberfrostShape::Cylinder, FVector(-27.0, 0.0, 0.0), Lengthwise, FVector(10.0, 10.0, 36.0)));
+	SleeveParts.Add(AddPart(*this, LeftArm, TEXT("LeftSleeve"), EEmberfrostShape::Cylinder, FVector(-27.0, 0.0, 0.0), Lengthwise, FVector(10.0, 10.0, 36.0)));
+	BracerParts.Add(AddPart(*this, RightArm, TEXT("RightBracer"), EEmberfrostShape::Cylinder, FVector(-8.0, 0.0, 0.0), Lengthwise, FVector(10.8, 10.8, 9.0)));
+	BracerParts.Add(AddPart(*this, LeftArm, TEXT("LeftBracer"), EEmberfrostShape::Cylinder, FVector(-8.0, 0.0, 0.0), Lengthwise, FVector(10.8, 10.8, 9.0)));
+	SkinParts.Add(AddPart(*this, RightArm, TEXT("RightWrist"), EEmberfrostShape::Cylinder, FVector(-1.0, 0.0, 0.0), Lengthwise, FVector(6.6, 6.6, 8.0)));
+	SkinParts.Add(AddPart(*this, LeftArm, TEXT("LeftWrist"), EEmberfrostShape::Cylinder, FVector(-1.0, 0.0, 0.0), Lengthwise, FVector(6.6, 6.6, 8.0)));
+
+	// Right hand: a closed fist.
+	SkinParts.Add(AddPart(*this, RightArm, TEXT("Fist"), EEmberfrostShape::Cube, FVector(6.0, 0.0, 0.0), FRotator::ZeroRotator, FVector(8.0, 9.0, 8.0)));
+	for (int32 Finger = 0; Finger < 4; ++Finger)
+	{
+		SkinParts.Add(AddPart(*this, RightArm, FString::Printf(TEXT("Knuckle%d"), Finger), EEmberfrostShape::Cube,
+			FVector(11.0, -3.45 + Finger * 2.3, 0.6), FRotator::ZeroRotator, FVector(3.6, 2.0, 6.6)));
+	}
+	SkinParts.Add(AddPart(*this, RightArm, TEXT("RightThumb"), EEmberfrostShape::Cube, FVector(7.5, -5.2, -1.5), FRotator(0.0, 18.0, 0.0), FVector(7.0, 2.4, 2.6)));
+
+	// Left hand: an open palm facing forwards.
+	SkinParts.Add(AddPart(*this, LeftArm, TEXT("Palm"), EEmberfrostShape::Cube, FVector(4.0, 0.0, 3.5), FRotator(12.0, 0.0, 0.0), FVector(3.0, 8.6, 9.0)));
+	for (int32 Finger = 0; Finger < 4; ++Finger)
+	{
+		const double Side = -3.3 + Finger * 2.2;
+		SkinParts.Add(AddPart(*this, LeftArm, FString::Printf(TEXT("Finger%d"), Finger), EEmberfrostShape::Cube,
+			FVector(2.6, Side * 1.15, 11.5), FRotator(14.0, 0.0, Side * 2.5), FVector(2.0, 1.8, 8.0)));
+	}
+	SkinParts.Add(AddPart(*this, LeftArm, TEXT("LeftThumb"), EEmberfrostShape::Cube, FVector(4.0, 6.0, 4.5), FRotator(10.0, 0.0, 42.0), FVector(2.2, 2.2, 7.0)));
+
+	PalmGlow = AddPart(*this, LeftArm, TEXT("PalmGlow"), EEmberfrostShape::Sphere, FVector(13.0, 0.0, 6.0), FRotator::ZeroRotator, FVector(10.0));
+	PalmGlow->SetCastShadow(false);
+	PalmGlow->SetVisibility(false);
+
+	for (const TArray<TObjectPtr<UStaticMeshComponent>>* Parts : {&SkinParts, &SleeveParts, &BracerParts})
+	{
+		for (UStaticMeshComponent* Part : *Parts)
+		{
+			Part->SetCastShadow(false);
+		}
+	}
+
+	PalmLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("PalmLight"));
+	PalmLight->SetupAttachment(LeftArm);
+	PalmLight->SetMobility(EComponentMobility::Movable);
+	PalmLight->SetRelativeLocation(FVector(22.0, 0.0, 12.0));
+	PalmLight->SetIntensityUnits(ELightUnits::Candelas);
+	PalmLight->SetIntensity(0.0f);
+	PalmLight->SetAttenuationRadius(450.0f);
+	PalmLight->SetCastShadows(false);
+}
+
+void AEmberfrostCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	const auto Paint = [this](const TArray<TObjectPtr<UStaticMeshComponent>>& Parts, const FLinearColor& Color)
+	{
+		UMaterialInstanceDynamic* Material = EmberfrostVisuals::MakeSurface(this, Color);
+		for (UStaticMeshComponent* Part : Parts)
+		{
+			Part->SetMaterial(0, Material);
+		}
+	};
+	Paint(SkinParts, FLinearColor(0.56f, 0.31f, 0.2f));
+	Paint(SleeveParts, FLinearColor(0.07f, 0.075f, 0.11f));
+	Paint(BracerParts, FLinearColor(0.2f, 0.1f, 0.045f));
+
+	PalmMaterial = EmberfrostVisuals::MakeGlow(this, EmberfrostVisuals::FireGlow);
+	PalmGlow->SetMaterial(0, PalmMaterial);
+
+	if (APlayerController* Player = Cast<APlayerController>(GetController()))
+	{
+		Player->SetInputMode(FInputModeGameOnly());
+		Player->SetShowMouseCursor(false);
+	}
+}
+
+void AEmberfrostCharacter::BuildInput()
+{
+	if (Controls)
+	{
+		return;
+	}
+
+	const auto MakeAction = [this](const TCHAR* Name, EInputActionValueType Type)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this, FName(Name));
+		Action->ValueType = Type;
+		return Action;
+	};
+	MoveAction = MakeAction(TEXT("MoveAction"), EInputActionValueType::Axis2D);
+	LookAction = MakeAction(TEXT("LookAction"), EInputActionValueType::Axis2D);
+	JumpAction = MakeAction(TEXT("JumpAction"), EInputActionValueType::Boolean);
+	StrikeAction = MakeAction(TEXT("StrikeAction"), EInputActionValueType::Boolean);
+	FireAction = MakeAction(TEXT("FireAction"), EInputActionValueType::Boolean);
+	IceAction = MakeAction(TEXT("IceAction"), EInputActionValueType::Boolean);
+	ResetAction = MakeAction(TEXT("ResetAction"), EInputActionValueType::Boolean);
+
+	Controls = NewObject<UInputMappingContext>(this, TEXT("Controls"));
+
+	// A key press arrives as X = 1. Negate flips it; Swizzle moves it to Y. Move is X forward, Y right.
+	const auto MapMove = [this](const FKey& Key, bool bNegate, bool bSideways)
+	{
+		FEnhancedActionKeyMapping& Mapping = Controls->MapKey(MoveAction, Key);
+		if (bNegate)
+		{
+			Mapping.Modifiers.Add(NewObject<UInputModifierNegate>(Controls));
+		}
+		if (bSideways)
+		{
+			Mapping.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(Controls));
+		}
+	};
+	MapMove(EKeys::W, false, false);
+	MapMove(EKeys::S, true, false);
+	MapMove(EKeys::D, false, true);
+	MapMove(EKeys::A, true, true);
+
+	Controls->MapKey(LookAction, EKeys::Mouse2D);
+	Controls->MapKey(JumpAction, EKeys::SpaceBar);
+	Controls->MapKey(StrikeAction, EKeys::LeftMouseButton);
+	Controls->MapKey(FireAction, EKeys::RightMouseButton);
+	Controls->MapKey(FireAction, EKeys::One);
+	Controls->MapKey(IceAction, EKeys::Q);
+	Controls->MapKey(IceAction, EKeys::Two);
+	Controls->MapKey(IceAction, EKeys::MiddleMouseButton);
+	Controls->MapKey(ResetAction, EKeys::R);
+}
+
+void AEmberfrostCharacter::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	if (!Player)
+	{
+		return;
+	}
+
+	BuildInput();
+	if (UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Player->GetLocalPlayer()))
+	{
+		Input->AddMappingContext(Controls, 0);
+	}
+}
+
+void AEmberfrostCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	BuildInput();
+
+	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (!Input)
+	{
+		UE_LOG(LogEmberfrost, Error, TEXT("Enhanced Input is not active, so no controls will work. Check Config/DefaultInput.ini."));
+		return;
+	}
+
+	// Triggered fires every frame while a key is down.
+	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AEmberfrostCharacter::OnMove);
+	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AEmberfrostCharacter::OnLook);
+	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+	Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+	Input->BindAction(StrikeAction, ETriggerEvent::Triggered, this, &AEmberfrostCharacter::OnStrikeHeld);
+	Input->BindAction(FireAction, ETriggerEvent::Triggered, this, &AEmberfrostCharacter::OnFireHeld);
+	Input->BindAction(IceAction, ETriggerEvent::Triggered, this, &AEmberfrostCharacter::OnIceHeld);
+	Input->BindAction(ResetAction, ETriggerEvent::Started, this, &AEmberfrostCharacter::OnReset);
+}
+
+void AEmberfrostCharacter::OnMove(const FInputActionValue& Value)
+{
+	const FVector2D Move = Value.Get<FVector2D>();
+	AddMovementInput(GetActorForwardVector(), static_cast<float>(Move.X));
+	AddMovementInput(GetActorRightVector(), static_cast<float>(Move.Y));
+}
+
+// Turns the view directly rather than through AddControllerPitchInput, whose direction and speed depend
+// on a legacy project setting.
+void AEmberfrostCharacter::OnLook(const FInputActionValue& Value)
+{
+	if (!Controller)
+	{
+		return;
+	}
+
+	const FVector2D Look = Value.Get<FVector2D>() * LookDegreesPerUnit;
+	FRotator View = Controller->GetControlRotation();
+	View.Yaw += Look.X;
+	View.Pitch = FMath::Clamp(FRotator::NormalizeAxis(View.Pitch) + Look.Y, -MaxLookPitch, MaxLookPitch);
+	View.Roll = 0.0;
+	Controller->SetControlRotation(View);
+}
+
+void AEmberfrostCharacter::OnStrikeHeld()
+{
+	AttackTimers.NotifyHeld(EAttack::Strike);
+}
+
+void AEmberfrostCharacter::OnFireHeld()
+{
+	AttackTimers.NotifyHeld(EAttack::Fire);
+}
+
+void AEmberfrostCharacter::OnIceHeld()
+{
+	AttackTimers.NotifyHeld(EAttack::Ice);
+}
+
+void AEmberfrostCharacter::OnReset()
+{
+	if (AEmberfrostGameMode* GameMode = GetWorld()->GetAuthGameMode<AEmberfrostGameMode>())
+	{
+		GameMode->ResetDummies();
+	}
+}
+
+void AEmberfrostCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	StrikeTime += DeltaSeconds;
+	CastTime += DeltaSeconds;
+
+	// The controller has already delivered this frame's input, so a press acts on the same frame.
+	AttackTimers.Advance(DeltaSeconds);
+	if (AttackTimers.TryStart(EAttack::Strike))
+	{
+		StartStrike();
+	}
+	for (const EAttack Spell : {EAttack::Fire, EAttack::Ice})
+	{
+		if (AttackTimers.TryStart(Spell))
+		{
+			CastSpell(Spell);
+		}
+	}
+
+	if (bStrikePending && StrikeTime >= StrikeContactSeconds)
+	{
+		bStrikePending = false;
+		LandStrike();
+	}
+
+	HitMarker = FMath::Max(0.0f, HitMarker - DeltaSeconds / 0.25f);
+	ViewKick = FMath::FInterpTo(ViewKick, 0.0f, DeltaSeconds, 14.0f);
+	Camera->SetFieldOfView(BaseFieldOfView - ViewKick);
+
+	UpdateArms(DeltaSeconds);
+}
+
+void AEmberfrostCharacter::StartStrike()
+{
+	StrikeTime = 0.0f;
+	bStrikePending = true;
+	ViewKick = 1.5f;
+}
+
+void AEmberfrostCharacter::LandStrike()
+{
+	const FVector Start = Camera->GetComponentLocation();
+	const FVector Direction = GetControlRotation().Vector();
+	const FVector End = Start + Direction * StrikeReach;
+	const FCollisionShape Fist = FCollisionShape::MakeSphere(StrikeRadius);
+	const FCollisionQueryParams Query(FName(TEXT("Strike")), false, this);
+
+	// Dummies first, so a fist grazing the floor or a wall still connects with the target beside it.
+	FHitResult Hit;
+	if (GetWorld()->SweepSingleByObjectType(Hit, Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldDynamic), Fist, Query))
+	{
+		if (ATrainingDummy* Dummy = Cast<ATrainingDummy>(Hit.GetActor()))
+		{
+			AEffectBurst::Spawn(GetWorld(), FVector(Hit.ImpactPoint), -Direction, EEffectBurst::Strike);
+			NotifyHitLanded(Dummy->ReceiveAttack(EAttack::Strike, Direction));
+			return;
+		}
+	}
+
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Query))
+	{
+		AEffectBurst::Spawn(GetWorld(), FVector(Hit.ImpactPoint), FVector(Hit.ImpactNormal), EEffectBurst::Strike);
+	}
+}
+
+void AEmberfrostCharacter::CastSpell(EAttack Spell)
+{
+	CastTime = 0.0f;
+	LastSpell = Spell;
+	ViewKick = FMath::Max(ViewKick, 1.0f);
+
+	const bool bFire = Spell == EAttack::Fire;
+	EmberfrostVisuals::SetColor(PalmMaterial, bFire ? EmberfrostVisuals::FireGlow : EmberfrostVisuals::IceGlow);
+	PalmLight->SetLightColor(bFire ? EmberfrostVisuals::FireLight : EmberfrostVisuals::IceLight);
+
+	const FRotator View = GetControlRotation();
+	const FVector Eye = Camera->GetComponentLocation();
+	const FVector Hand = Eye + View.RotateVector(FVector(62.0, -15.0, -9.0));
+	AMagicBolt::Throw(*this, Spell, Eye, Hand, View.Vector());
+}
+
+void AEmberfrostCharacter::NotifyHitLanded(bool bKnockedDown)
+{
+	HitMarker = 1.0f;
+	bLastHitKnockedDown = bKnockedDown;
+	ViewKick = bKnockedDown ? 4.5f : 3.0f;
+}
+
+void AEmberfrostCharacter::UpdateArms(float DeltaSeconds)
+{
+	const bool bWalking = GetCharacterMovement()->IsMovingOnGround();
+	const float Speed = bWalking ? static_cast<float>(GetVelocity().Size2D()) / GetCharacterMovement()->MaxWalkSpeed : 0.0f;
+	WalkAmount = FMath::FInterpTo(WalkAmount, FMath::Clamp(Speed, 0.0f, 1.0f), DeltaSeconds, 10.0f);
+	WalkPhase = FMath::Fmod(WalkPhase + DeltaSeconds * 10.5f, UE_TWO_PI * 2.0f);
+	const FVector Bob(0.0, 0.7 * WalkAmount * FMath::Sin(WalkPhase * 0.5f), 0.9 * WalkAmount * FMath::Sin(WalkPhase));
+
+	const float Striking = ThrustAmount(StrikeTime, StrikeContactSeconds, 0.05f, 0.22f);
+	RightArm->SetRelativeLocation(RightArmRest + Bob + FVector(44.0, -17.0, 13.0) * Striking);
+	RightArm->SetRelativeRotation(FRotator(6.0 - 4.0 * Striking, -8.0 * (1.0 - Striking), -35.0 * Striking));
+
+	const float Casting = ThrustAmount(CastTime, 0.05f, 0.07f, 0.24f);
+	LeftArm->SetRelativeLocation(LeftArmRest - Bob + FVector(22.0, 7.0, 10.0) * Casting);
+	LeftArm->SetRelativeRotation(FRotator(6.0 - 8.0 * Casting, 8.0 * (1.0 - Casting), 0.0));
+
+	const float Glow = FMath::Clamp(1.0f - CastTime / 0.3f, 0.0f, 1.0f);
+	PalmGlow->SetVisibility(Glow > 0.0f);
+	PalmGlow->SetRelativeScale3D(FVector(0.04 + 0.1 * Glow));
+	PalmLight->SetIntensity(20.0f * Glow);
+}

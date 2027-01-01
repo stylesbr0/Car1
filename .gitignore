@@ -1,0 +1,36 @@
+# Unreal Engine generated folders
+/Binaries/
+/Build/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/Plugins/**/Binaries/
+/Plugins/**/Intermediate/
+
+# Generated project files (right-click Emberfrost.uproject to recreate)
+*.sln
+*.slnx
+*.vcxproj
+*.vcxproj.*
+*.VC.db
+*.VC.opendb
+*.opensdf
+*.sdf
+*.suo
+*.xcodeproj
+*.xcworkspace
+.vsconfig
+
+# IDE folders
+.idea/
+.vs/
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Compiled rules test
+/Tests/CombatRulesTests
+/Tests/*.exe
+/Tests/*.obj
