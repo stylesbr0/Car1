@@ -214,6 +214,14 @@ static void StunWearsOff()
 	EXPECT(Near(Target.Health, MaxHealth - ThunderDamage));
 }
 
+static void FrostDamageFreezeAndTimingStayTheSame()
+{
+	EXPECT(Near(IceDamage, 10.0f));
+	EXPECT(Near(FreezeSeconds, 4.0f));
+	EXPECT(Near(IceCooldownSeconds, 1.4f));
+	EXPECT(Near(FrostRadius, 280.0f));
+}
+
 static void ThunderCastTakesSixSeconds()
 {
 	EXPECT(Near(ThunderWindupSeconds, 6.0f));
@@ -274,6 +282,7 @@ int main()
 	PlacingFrostStartsItsCooldown();
 	ThunderLeavesFireAndIce();
 	StunWearsOff();
+	FrostDamageFreezeAndTimingStayTheSame();
 	ThunderCastTakesSixSeconds();
 	ThunderDoesNotShareTheCastingHand();
 	SpellsShareAHand();

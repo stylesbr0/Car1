@@ -6,6 +6,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EffectBurst.h"
+#include "FrostShards.h"
 #include "Kismet/GameplayStatics.h"
 #include "StormfrayCharacter.h"
 #include "StormfrayVisuals.h"
@@ -271,6 +272,10 @@ bool AMagicBolt::Advance(const FVector& Start, const FVector& End)
 	if (bFire)
 	{
 		AScorchMark::Spawn(GetWorld(), ImpactPoint, FVector(Hit.ImpactNormal));
+	}
+	else
+	{
+		AFrostShards::Spawn(GetWorld(), ImpactPoint, GetInstigator());
 	}
 
 	bool bKnockedDown = false;

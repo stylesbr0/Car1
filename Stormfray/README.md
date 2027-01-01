@@ -4,7 +4,7 @@ A first-person melee and magic game for Unreal Engine 5.9. This first playable v
 
 Everything is built from C++ using shapes and materials that ship with the engine, so there are no assets to import and nothing to set up in the editor.
 
-> **Status:** the first playable version has been compiled and played in Unreal 5.9. The frost and thunder ground circles have not been compiled or checked in Unreal yet. If a build fails, see [If the build fails](#if-the-build-fails).
+> **Status:** the first playable version has been compiled and played in Unreal 5.9. The frost and thunder ground circles, the fire bolt look, the sky lightning and the frost ground shards have not been compiled or checked in Unreal yet. If a build fails, see [If the build fails](#if-the-build-fails).
 
 ## 1. Install what you need
 
@@ -75,7 +75,7 @@ Hold strike or fire to repeat it. Frost and thunder do not repeat while held.
 
 - **Strike** does the most damage, but only at arm's length.
 - **Fire** is a fast bolt from the hand and keeps burning the target for 4 seconds.
-- **Frost** is armed first. While it waits for the click, a circle on the ground shows where it will freeze. The next left click sends a slow frost bolt there, and every standing dummy inside that circle freezes for 4 seconds. The circle goes away when frost is placed or cancelled. Press the frost key again to cancel.
+- **Frost** is armed first. While it waits for the click, a circle on the ground shows where it will freeze. The next left click sends a slow frost bolt there, and every standing dummy inside that circle freezes for 4 seconds. When frost lands, ice shards burst up from the ground inside that circle, then sink away after the freeze. The circle goes away when frost is placed or cancelled. Press the frost key again to cancel.
 - **Thunder** is armed with E. Left click places the circle on the ground. A wall, a dummy or anything raised does not count, and that click does nothing. The circle stays where it was placed. For 2 seconds the circle is there without the glow. Then the ground inside it glows. At 6 seconds after the click, the lightning strikes every standing dummy inside. The size of the circle is what limits how many dummies it can catch. Thunder's circle is wider than frost's. After the strike, thunder is ready again in 0.4 seconds. Press E again before the click to cancel.
 - Fire thaws a frozen target, and ice puts out a burning one.
 - Targets get back up 6 seconds after they fall.
