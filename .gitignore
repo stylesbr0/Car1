@@ -1,0 +1,39 @@
+# Unreal Engine generated folders, inside the Stormfray project
+/Stormfray/Binaries/
+/Stormfray/Build/
+/Stormfray/DerivedDataCache/
+/Stormfray/Intermediate/
+/Stormfray/Saved/
+/Stormfray/Plugins/**/Binaries/
+/Stormfray/Plugins/**/Intermediate/
+
+# Generated project files (right-click Stormfray/Stormfray.uproject to recreate)
+*.sln
+*.slnx
+*.vcxproj
+*.vcxproj.*
+*.VC.db
+*.VC.opendb
+*.opensdf
+*.sdf
+*.suo
+*.xcodeproj
+*.xcworkspace
+.vsconfig
+
+# IDE folders
+.idea/
+.vs/
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Fab / Quixel packs stay on the user's machine. Do not commit them.
+/Stormfray/Content/
+
+# Compiled rules test
+/Stormfray/Tests/CombatRulesTests
+/Stormfray/Tests/*.exe
+/Stormfray/Tests/*.obj
