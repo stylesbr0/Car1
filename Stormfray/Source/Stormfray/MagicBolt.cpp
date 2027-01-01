@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "ScorchMark.h"
 #include "TrainingDummy.h"
 
 using namespace StormfrayRules;
@@ -22,6 +23,7 @@ namespace
 	constexpr double FireSpeed = 3800.0;
 	constexpr double IceSpeed = 2000.0;
 	constexpr int32 NumTrailParts = 7;
+	constexpr int32 NumEmbers = 10;
 	constexpr float MaxFlightSeconds = 3.0f;
 }
 
@@ -29,18 +31,40 @@ AMagicBolt::AMagicBolt()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
-	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Root->SetMobility(EComponentMobility::Movable);
+	SetRootComponent(Root);
 
 	Core = StormfrayVisuals::AddPart(*this, GetRootComponent(), TEXT("Core"), EStormfrayShape::Sphere,
 		FVector::ZeroVector, FRotator::ZeroRotator, FVector(24.0));
+	Core->SetMobility(EComponentMobility::Movable);
 	Core->SetCastShadow(false);
+
+	FlameShell = StormfrayVisuals::AddPart(*this, GetRootComponent(), TEXT("FlameShell"), EStormfrayShape::Sphere,
+		FVector::ZeroVector, FRotator::ZeroRotator, FVector(38.0));
+	FlameShell->SetMobility(EComponentMobility::Movable);
+	FlameShell->SetCastShadow(false);
+	FlameShell->SetVisibility(false);
 
 	for (int32 Index = 0; Index < NumTrailParts; ++Index)
 	{
 		UStaticMeshComponent* Part = StormfrayVisuals::AddPart(*this, GetRootComponent(), FString::Printf(TEXT("Trail%d"), Index),
-			EStormfrayShape::Sphere, FVector::ZeroVector, FRotator::ZeroRotator, FVector::ZeroVector);
+			EStormfrayShape::Cone, FVector::ZeroVector, FRotator::ZeroRotator, FVector::ZeroVector);
+		Part->SetMobility(EComponentMobility::Movable);
 		Part->SetCastShadow(false);
 		Trail.Add(Part);
+	}
+
+	for (int32 Index = 0; Index < NumEmbers; ++Index)
+	{
+		UStaticMeshComponent* Ember = StormfrayVisuals::AddPart(*this, GetRootComponent(), FString::Printf(TEXT("Ember%d"), Index),
+			EStormfrayShape::Sphere, FVector::ZeroVector, FRotator::ZeroRotator, FVector(5.0));
+		Ember->SetMobility(EComponentMobility::Movable);
+		Ember->SetCastShadow(false);
+		Ember->SetVisibility(false);
+		Embers.Add(Ember);
+		EmberVelocity.Add(FVector::ZeroVector);
+		EmberLife.Add(0.0f);
 	}
 
 	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
@@ -109,16 +133,23 @@ void AMagicBolt::Launch(EAttack InSpell, const FVector& EyeLocation, const FVect
 	SweepRadius = bFire ? 12.0 : 18.0;
 	Light->SetLightColor(bFire ? StormfrayVisuals::FireLight : StormfrayVisuals::IceLight);
 
-	UMaterialInstanceDynamic* CoreMaterial = StormfrayVisuals::MakeGlow(this, bFire ? StormfrayVisuals::FlameGlow : StormfrayVisuals::IceGlow);
+	UMaterialInstanceDynamic* CoreMaterial = StormfrayVisuals::MakeGlow(this, bFire ? FLinearColor(12.0f, 9.0f, 3.5f) : StormfrayVisuals::IceGlow);
 	UMaterialInstanceDynamic* TrailMaterial = StormfrayVisuals::MakeGlow(this, bFire ? StormfrayVisuals::FireGlow : StormfrayVisuals::IceGlow * 0.4f);
 	Core->SetMaterial(0, CoreMaterial);
+	FlameShell->SetMaterial(0, StormfrayVisuals::MakeGlow(this, StormfrayVisuals::FireGlow));
+	FlameShell->SetVisibility(bFire);
 	for (UStaticMeshComponent* Part : Trail)
 	{
 		Part->SetMaterial(0, TrailMaterial);
 	}
+	for (UStaticMeshComponent* Ember : Embers)
+	{
+		Ember->SetMaterial(0, StormfrayVisuals::MakeGlow(this, StormfrayVisuals::FlameGlow));
+		Ember->SetVisibility(false);
+	}
 
-	// Fire is a round ember; ice is a long spike.
-	Core->SetRelativeScale3D((bFire ? FVector(24.0) : FVector(70.0, 20.0, 20.0)) / 100.0);
+	// Fire is a bright core inside a flame shell; ice is a long spike.
+	Core->SetRelativeScale3D((bFire ? FVector(18.0) : FVector(70.0, 20.0, 20.0)) / 100.0);
 	UpdateLook();
 
 	Advance(EyeLocation, GetActorLocation());
@@ -140,24 +171,85 @@ void AMagicBolt::Tick(float DeltaSeconds)
 	{
 		Travelled += FVector::Dist(Start, GetActorLocation());
 		UpdateLook();
+		if (Spell == EAttack::Fire)
+		{
+			UpdateFire(DeltaSeconds);
+		}
 	}
 }
 
 void AMagicBolt::UpdateLook()
 {
 	const bool bFire = Spell == EAttack::Fire;
-	const double Spacing = bFire ? 20.0 : 24.0;
+	const double Spacing = bFire ? 16.0 : 24.0;
 	for (int32 Index = 0; Index < Trail.Num(); ++Index)
 	{
 		const double Behind = (Index + 1) * Spacing;
 		const double Taper = 1.0 - static_cast<double>(Index + 1) / (NumTrailParts + 1);
-		const double Wobble = (bFire ? 5.0 : 2.5) * FMath::Sin(Age * 45.0 + Index * 1.9);
+		const double Wobble = (bFire ? 4.0 : 2.5) * FMath::Sin(Age * 45.0 + Index * 1.9);
 
 		// Parts that would still be behind the caster's hand stay hidden.
-		const double Width = Travelled > Behind ? (bFire ? 20.0 : 14.0) * Taper : 0.0;
+		const double Width = Travelled > Behind ? (bFire ? 16.0 : 14.0) * Taper : 0.0;
 		Trail[Index]->SetVisibility(Width > 0.0);
 		Trail[Index]->SetRelativeLocation(FVector(-Behind, Wobble, Wobble * 0.6));
-		Trail[Index]->SetRelativeScale3D(FVector(Width) / 100.0);
+		if (bFire)
+		{
+			// Stretched cones read as a flame trail, not a string of balls.
+			Trail[Index]->SetRelativeRotation(FRotator(-90.0, 0.0, 0.0));
+			Trail[Index]->SetRelativeScale3D(FVector(Width, Width, Width * 2.4) / 100.0);
+		}
+		else
+		{
+			Trail[Index]->SetRelativeScale3D(FVector(Width) / 100.0);
+		}
+	}
+}
+
+void AMagicBolt::UpdateFire(float DeltaSeconds)
+{
+	const float Flicker = 0.82f + 0.18f * FMath::Sin(Age * 38.0f) * FMath::Sin(Age * 17.0f);
+	Core->SetRelativeScale3D(FVector(16.0 + 5.0 * Flicker) / 100.0);
+	FlameShell->SetRelativeScale3D(FVector(30.0 + 10.0 * Flicker) / 100.0);
+	Light->SetIntensity(55.0f + 35.0f * Flicker);
+	Light->SetLightColor(FLinearColor(1.0f, 0.38f + 0.18f * Flicker, 0.08f));
+
+	EmberSpawnLeft -= DeltaSeconds;
+	if (EmberSpawnLeft <= 0.0f)
+	{
+		SpawnEmber();
+		EmberSpawnLeft = 0.035f;
+	}
+
+	for (int32 Index = 0; Index < Embers.Num(); ++Index)
+	{
+		if (EmberLife[Index] <= 0.0f)
+		{
+			continue;
+		}
+		EmberLife[Index] -= DeltaSeconds;
+		EmberVelocity[Index].Z -= 180.0 * DeltaSeconds;
+		Embers[Index]->SetWorldLocation(Embers[Index]->GetComponentLocation() + EmberVelocity[Index] * DeltaSeconds);
+		const float Left = FMath::Max(0.0f, EmberLife[Index] / 0.28f);
+		Embers[Index]->SetVisibility(Left > 0.0f);
+		Embers[Index]->SetWorldScale3D(FVector(4.0 + 4.0 * Left) / 100.0);
+	}
+}
+
+void AMagicBolt::SpawnEmber()
+{
+	for (int32 Index = 0; Index < Embers.Num(); ++Index)
+	{
+		if (EmberLife[Index] > 0.0f)
+		{
+			continue;
+		}
+
+		const FVector Back = -Velocity.GetSafeNormal();
+		EmberLife[Index] = 0.28f;
+		EmberVelocity[Index] = Back * FMath::FRandRange(40.0, 140.0) + FMath::VRand() * 50.0 + FVector(0.0, 0.0, 30.0);
+		Embers[Index]->SetWorldLocation(GetActorLocation() + Back * 8.0);
+		Embers[Index]->SetVisibility(true);
+		return;
 	}
 }
 
@@ -176,6 +268,10 @@ bool AMagicBolt::Advance(const FVector& Start, const FVector& End)
 	const FVector ImpactPoint(Hit.ImpactPoint);
 	const bool bFire = Spell == EAttack::Fire;
 	AEffectBurst::Spawn(GetWorld(), ImpactPoint - Direction * 8.0, -Direction, bFire ? EEffectBurst::Fire : EEffectBurst::Ice);
+	if (bFire)
+	{
+		AScorchMark::Spawn(GetWorld(), ImpactPoint, FVector(Hit.ImpactNormal));
+	}
 
 	bool bKnockedDown = false;
 	bool bHitAnyone = false;

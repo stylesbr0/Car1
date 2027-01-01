@@ -42,10 +42,22 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> Trail;
 
 	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> FlameShell;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Embers;
+
+	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Light;
+
+	TArray<FVector> EmberVelocity;
+	TArray<float> EmberLife;
+	float EmberSpawnLeft = 0.0f;
 
 	void Launch(StormfrayRules::EAttack InSpell, const FVector& EyeLocation, const FVector& Direction);
 	void UpdateLook();
+	void UpdateFire(float DeltaSeconds);
+	void SpawnEmber();
 
 	// Moves to End, or stops at the first thing hit. Returns false once the bolt is spent.
 	bool Advance(const FVector& Start, const FVector& End);

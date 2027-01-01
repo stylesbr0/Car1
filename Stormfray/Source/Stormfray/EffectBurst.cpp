@@ -22,6 +22,7 @@ AEffectBurst::AEffectBurst()
 	{
 		UStaticMeshComponent* Fragment = StormfrayVisuals::AddPart(*this, GetRootComponent(), FString::Printf(TEXT("Fragment%d"), Index),
 			EStormfrayShape::Cube, FVector::ZeroVector, FRotator::ZeroRotator, FVector(5.0));
+		Fragment->SetMobility(EComponentMobility::Movable);
 		Fragment->SetCastShadow(false);
 		Fragments.Add(Fragment);
 	}
@@ -71,10 +72,12 @@ void AEffectBurst::Start(const FVector& Direction, EEffectBurst Kind)
 		First = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::FireGlow);
 		Second = StormfrayVisuals::MakeGlow(this, StormfrayVisuals::FlameGlow);
 		Flash->SetLightColor(StormfrayVisuals::FireLight);
-		FlashCandelas = 110.0f;
-		Speed = 380.0;
-		BaseSize = 11.0;
-		Gravity = -250.0f;
+		FlashCandelas = 140.0f;
+		Speed = 420.0;
+		BaseSize = 13.0;
+		Gravity = -320.0f;
+		Lifetime = 0.55f;
+		Stretch = FVector(0.7, 0.7, 1.8);
 		break;
 
 	case EEffectBurst::Ice:
